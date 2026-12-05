@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pqopay.app.R
 
-/** Currency small at the top left, then whole units, then paisa/cents in a lighter tone. */
 @Composable
 fun Amount(minor: Long, currency: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Ink.ink) {
     val whole = groupWhole(minor / 100, currency)
@@ -55,7 +54,6 @@ fun Amount(minor: Long, currency: String, style: TextStyle, modifier: Modifier =
     }
 }
 
-/** Small spaced caps label used for section headings. */
 @Composable
 fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = Ink.inkSoft) {
     Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = color, modifier = modifier)
@@ -66,7 +64,6 @@ fun Rule(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(Ink.rule))
 }
 
-/** Full-width flat button. Primary is filled ink; secondary is outlined. */
 @Composable
 fun Slab(
     text: String,
@@ -110,7 +107,6 @@ fun TextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, c
     )
 }
 
-/** Top bar with a back arrow drawn as text, and an optional title. */
 @Composable
 fun BackBar(title: String, onBack: () -> Unit) {
     Row(
@@ -128,7 +124,6 @@ fun BackBar(title: String, onBack: () -> Unit) {
     }
 }
 
-/** A thin determinate bar: track in rule colour, fill in green. */
 @Composable
 fun Progress(fraction: Float, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Ink.rule)) {
@@ -152,10 +147,8 @@ fun Note(text: String, modifier: Modifier = Modifier, warn: Boolean = false) {
     }
 }
 
-/** "3fd6ef43c75c..." -> "3fd6 ef43 c75c" */
 fun shortId(hex: String) = hex.take(12).chunked(4).joinToString(" ")
 
-/** The pqopay mark and name, the mark about 1.2× the height of the text as in the logo kit. */
 @Composable
 fun Wordmark(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {

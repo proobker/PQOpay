@@ -4,10 +4,6 @@ import com.pqopay.core.crypto.MlDsa
 import com.pqopay.core.crypto.Sha3
 import com.pqopay.core.crypto.SigningKey
 
-/**
- * One offline handover. The current owner reveals their public key (which must hash to
- * the owner named by the previous link) and signs the new owner's key hash.
- */
 class Hop(
     val index: Int,
     val fromKey: ByteArray,
@@ -49,17 +45,7 @@ class Hop(
 
 class InvalidBondException(message: String) : Exception(message)
 
-/**
- * A bond together with every handover since it was minted. This is the thing that
- * actually moves between phones.
- *
- * Offline we can prove a chain is well formed, but not that the sender hasn't signed the
- * same bond over to someone else as well. That is caught when either copy reaches the
- * server (see the server's Ledger), and the hop cap below bounds how far a forked bond
- * can travel before someone has to go online.
- */
 class BondChain(val bond: Bond, val hops: List<Hop> = emptyList()) {
-
     val id: Bytes get() = bond.id
     val amount: Long get() = bond.amount
     val owner: Bytes get() = hops.lastOrNull()?.to ?: bond.owner
@@ -72,19 +58,11 @@ class BondChain(val bond: Bond, val hops: List<Hop> = emptyList()) {
         return w.toByteArray()
     }
 
-    /**
-     * Throws [InvalidBondException] unless the chain is issued by [issuerPublicKey],
-     * correctly linked and signed, unexpired at [nowSeconds], and within the hop limit.
-     */
     fun verify(issuerPublicKey: ByteArray, nowSeconds: Long) {
         verifyStructure(issuerPublicKey)
         if (bond.isExpired(nowSeconds)) fail("bond expired")
     }
 
-    /**
-     * Same as [verify] but ignores expiry of the bond itself; the server uses this so an
-     * expired bond can still be redeemed, as long as every handover happened in time.
-     */
     fun verifyStructure(issuerPublicKey: ByteArray) {
         if (!bond.verifyIssuer(issuerPublicKey)) fail("issuer signature does not verify")
         if (hops.size > MAX_HOPS) fail("too many hops (${hops.size})")
@@ -114,13 +92,6 @@ class BondChain(val bond: Bond, val hops: List<Hop> = emptyList()) {
         return BondChain(bond, hops + Hop(index, ownerKey.publicKey, recipient, nowSeconds, sig))
     }
 
-    /** True if [other] is this chain plus zero or more further hops. */
-    fun isPrefixOf(other: BondChain): Boolean {
-        if (other.bond.id != bond.id || other.hops.size < hops.size) return false
-        return hops.indices.all { hops[it].encode().contentEquals(other.hops[it].encode()) }
-    }
-
-    /** Index of the first hop where the two chains disagree, or null if one extends the other. */
     fun forkPoint(other: BondChain): Int? {
         require(other.bond.id == bond.id) { "different bonds" }
         val shared = minOf(hops.size, other.hops.size)
@@ -133,10 +104,7 @@ class BondChain(val bond: Bond, val hops: List<Hop> = emptyList()) {
     private fun fail(reason: String): Nothing = throw InvalidBondException(reason)
 
     companion object {
-        /**
-         * Each hop adds ~3.7 KB (public key + signature), so this mostly keeps payments
-         * scannable. It also limits how far a double-spent bond can get offline.
-         */
+        // Each hop adds ~3.7 KB to the QR, and this bounds how far a double-spent bond travels offline.
         const val MAX_HOPS = 4
 
         fun decode(bytes: ByteArray): BondChain {

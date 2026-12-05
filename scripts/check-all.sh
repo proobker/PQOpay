@@ -35,7 +35,6 @@ RESULTS=()
 pass() { RESULTS+=("PASS|$1|$2"); printf '   \033[32mPASS\033[0m  %-22s %s\n' "$1" "$2"; }
 fail() { RESULTS+=("FAIL|$1|$2"); printf '   \033[31mFAIL\033[0m  %-22s %s\n' "$1" "$2"; }
 skip() { RESULTS+=("SKIP|$1|$2"); printf '   \033[33mSKIP\033[0m  %-22s %s\n' "$1" "$2"; }
-# Runs Gradle quietly, prints its output minus warnings, and keeps Gradle's exit code.
 gradle() {
     local out rc
     out=$(./gradlew --console=plain -q "$@" 2>&1); rc=$?
@@ -43,7 +42,6 @@ gradle() {
     return $rc
 }
 
-# ---------------------------------------------------------------- code
 if [ $RUN_TESTS = 1 ]; then
     say "Unit tests (core, server, sdk)"
     rm -rf core/build/test-results server/build/test-results sdk/build/test-results
@@ -72,7 +70,6 @@ else
     skip "relay hub key" "relayHubPassword not in local.properties: phones must join the hub Wi-Fi by hand"
 fi
 
-# ---------------------------------------------------------------- server
 say "Live server"
 issuer=$(curl -s --max-time 90 "$SERVER/v1/issuer")   # a sleeping free instance takes ~50 s
 if currency=$(python -c 'import sys, json; d = json.loads(sys.argv[1]); print(d["currency"] + ", max " + str(d["maxHops"]) + " hops")' "$issuer" 2>/dev/null | tr -d '\r'); then
@@ -88,7 +85,6 @@ else
     skip "server protocol" "server is down"
 fi
 
-# ---------------------------------------------------------------- phones
 say "Phones"
 mapfile -t PHONES < <(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }')
 [ ${#PHONES[@]} -gt 0 ] || skip "phones" "none connected over adb"
@@ -129,7 +125,6 @@ for dev in "${PHONES[@]}"; do
     fi
 done
 
-# ---------------------------------------------------------------- relay
 if [ -n "$RELAY_PHONE" ]; then
     say "Relay: $RELAY_PHONE -> PQRelay hub -> gateway -> server"
     if ! can_tap "$RELAY_PHONE"; then
@@ -159,14 +154,12 @@ if [ -n "$RELAY_PHONE" ]; then
     fi
 fi
 
-# ---------------------------------------------------------------- payment
 if [ $RUN_PAY = 1 ]; then
     say "QR payment between two phones"
     if bash scripts/pay-test.sh "${AMOUNT:-1000}"; then pass "QR payment" "paid offline, received and synced"
     else fail "QR payment" "see the output above"; fi
 fi
 
-# ---------------------------------------------------------------- summary
 say "Summary"
 failed=0
 for r in "${RESULTS[@]}"; do

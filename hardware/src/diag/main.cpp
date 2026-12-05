@@ -1,5 +1,4 @@
-// Wiring finder: tries every assignment of SCK/MISO/MOSI/CSN over the wired pins and reports which one
-// makes the nRF24 answer with its reset values. pio run -e diag_c3 -t upload, then read serial.
+// Wiring finder: tries every SPI pin assignment until the nRF24 answers. pio run -e diag_c3 -t upload.
 #include <Arduino.h>
 #include <SPI.h>
 
@@ -31,14 +30,12 @@ void setup() {
           uint8_t cfg = rd(csn, 0x00), aa = rd(csn, 0x01), aw = rd(csn, 0x03), ch = rd(csn, 0x05);
           SPI.endTransaction();
           SPI.end();
-          // nRF24 reset values: CONFIG 0x08, EN_AA 0x3F, SETUP_AW 0x03, RF_CH 0x02 (RF24 lib may have changed CH)
           if (aa == 0x3F && aw == 0x03) {
             Serial.printf("FOUND: SCK=%d MISO=%d MOSI=%d CSN=%d  (CONFIG=%02X EN_AA=%02X AW=%02X CH=%02X)\n", sck, miso,
                           mosi, csn, cfg, aa, aw, ch);
             hits++;
           }
         }
-  // Raw view with the intended mapping, for the record.
   SPI.begin(4, 5, 6, 7);
   pinMode(7, OUTPUT);
   SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE0));

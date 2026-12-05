@@ -16,7 +16,6 @@ private val log = LoggerFactory.getLogger("pqopay")
 
 fun main() = runServer(openStore())
 
-/** Starts the API on PORT (default 8080) over [store]. Blocks until shutdown. */
 fun runServer(store: LedgerStore) {
     val port = System.getenv("PORT")?.toInt() ?: 8080
     val dataDir = File(System.getenv("PQO_DATA_DIR") ?: "data")
@@ -37,15 +36,7 @@ fun runServer(store: LedgerStore) {
     embeddedServer(Netty, port = port) { pqoPayApi(ledger, transport, gateway) }.start(wait = true)
 }
 
-/**
- * A key seed, from the environment variable [env] if set, otherwise from [file],
- * generating and saving one on first run. The variable is either the seed in hex or any
- * long random secret (such as one a host generates), which the seed is derived from.
- *
- * Hosts without a persistent disk must use the environment variable: a new issuer key on
- * every restart would make every bond already issued worthless. In production the issuer
- * seed belongs in an HSM or KMS, since anyone holding it can mint money.
- */
+// Hosts without a persistent disk must set the env var: a new issuer key on restart voids every issued bond.
 private fun seed(env: String, file: File, size: Int, generate: () -> ByteArray): ByteArray {
     System.getenv(env)?.trim()?.takeIf { it.isNotEmpty() }?.let { return seedFromSecret(env, it, size) }
     if (file.exists()) return file.readBytes()
@@ -73,11 +64,6 @@ internal fun seedFromSecret(name: String, secret: String, size: Int): ByteArray 
     return out
 }
 
-/**
- * PostgreSQL when DATABASE_URL is set, otherwise an in-memory store that forgets
- * everything on restart. Accepts both jdbc:postgresql://host/db and the
- * postgres://user:pass@host/db form that Render, Heroku and friends hand out.
- */
 private fun openStore(): LedgerStore {
     val url = System.getenv("DATABASE_URL")
     if (url.isNullOrBlank()) {

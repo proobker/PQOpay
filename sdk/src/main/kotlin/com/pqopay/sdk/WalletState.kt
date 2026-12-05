@@ -7,13 +7,6 @@ import com.pqopay.core.Bytes
 import com.pqopay.core.MalformedDataException
 import com.pqopay.core.crypto.KemKey
 
-/**
- * Everything the wallet keeps on disk.
- *
- * [seenHops] remembers, per bond, the longest chain this wallet has ever held. A bond can
- * legitimately come back to us later, but only with more hops than when it left; anything
- * else is a replayed or double-spent payment.
- */
 internal class WalletState(
     val seed: ByteArray,
     val kemSeed: ByteArray,
@@ -23,6 +16,7 @@ internal class WalletState(
     var registered: Boolean = false,
     val held: MutableMap<Bytes, BondChain> = LinkedHashMap(),
     val unsynced: MutableMap<Bytes, BondChain> = LinkedHashMap(),
+    // Longest chain ever held per bond: a bond may come back, but only with more hops.
     val seenHops: MutableMap<Bytes, Int> = HashMap(),
     var lastPayment: ByteArray? = null,
     var lastPaymentId: Long = 0,

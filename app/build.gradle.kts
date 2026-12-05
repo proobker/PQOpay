@@ -17,15 +17,13 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        // 10.0.2.2 is the host machine from the emulator. Override with -PserverUrl=...
         val serverUrl = (project.findProperty("serverUrl") as String?) ?: "http://10.0.2.2:8080"
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
 
-        // WPA2 key the PQRelay field hubs share, so the app can join one by itself. Kept out
-        // of git like the firmware's secrets.h: set relayHubPassword in local.properties.
         val localProps = Properties().apply {
             rootProject.file("local.properties").takeIf { it.exists() }?.reader()?.use { load(it) }
         }
+        // Field hub WPA2 key, kept out of git: set relayHubPassword in local.properties.
         val hubPassword = localProps.getProperty("relayHubPassword") ?: (project.findProperty("relayHubPassword") as String?) ?: ""
         buildConfigField("String", "RELAY_HUB_PASSWORD", "\"$hubPassword\"")
     }

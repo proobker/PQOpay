@@ -12,13 +12,7 @@ import java.sql.Timestamp
 import java.time.Instant
 import javax.sql.DataSource
 
-/**
- * PostgreSQL storage. Each [tx] is one database transaction at READ COMMITTED; bonds are
- * locked with SELECT ... FOR UPDATE, so two syncs carrying the same bond queue up behind
- * each other instead of both "winning".
- */
 class PostgresStore(private val db: DataSource) : LedgerStore {
-
     override fun <T> tx(block: LedgerTx.() -> T): T = db.connection.use { conn ->
         conn.autoCommit = false
         try {
@@ -30,7 +24,6 @@ class PostgresStore(private val db: DataSource) : LedgerStore {
     }
 
     private class Tx(private val c: Connection) : LedgerTx {
-
         override fun account(id: Bytes): Account? =
             c.query("select id, public_key, kem_public_key, frozen from accounts where id = ?", id) { rs ->
                 Account(Bytes(rs.getBytes(1)), rs.getBytes(2), rs.getBytes(3), rs.getBoolean(4))
@@ -41,7 +34,6 @@ class PostgresStore(private val db: DataSource) : LedgerStore {
                 "insert into accounts (id, public_key, kem_public_key) values (?, ?, ?) on conflict (id) do nothing",
                 account.id, account.publicKey, account.kemPublicKey,
             )
-            // Someone may have registered the same key a moment earlier; return what's stored.
             return account(account.id)!!
         }
 

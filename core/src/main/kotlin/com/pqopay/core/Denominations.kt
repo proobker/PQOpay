@@ -1,10 +1,5 @@
 package com.pqopay.core
 
-/**
- * Bonds can't be split offline, so loaded money is minted into cash-like denominations.
- * Amounts are minor units (paisa). The rupee values follow Nepal's notes and coins, from
- * Rs 1000 down to Rs 1; below that a few paisa values make any amount payable exactly.
- */
 object Denominations {
     val STANDARD = longArrayOf(
         100_000, 50_000, 10_000, 5_000, 2_000, 1_000, 500, 200, 100, 50, 25, 10, 5, 1,
@@ -23,11 +18,6 @@ object Denominations {
         return out
     }
 
-    /**
-     * Picks bonds that add up to exactly [target], or returns null. Prefers bonds that
-     * expire soonest so old money gets spent first. Wallets hold tens of bonds, not
-     * thousands, so a pruned depth-first search is plenty.
-     */
     fun pickExact(bonds: List<BondChain>, target: Long): List<BondChain>? {
         if (target <= 0) return null
         val sorted = bonds.sortedWith(compareByDescending<BondChain> { it.amount }.thenBy { it.bond.expiresAt })

@@ -2,7 +2,6 @@ package com.pqopay.core
 
 import java.util.Base64
 
-/** What the receiving phone shows first: who to pay and how much. */
 class PaymentRequest(val recipient: Bytes, val amount: Long, val currency: String) {
     init {
         require(recipient.size == 32)
@@ -29,7 +28,6 @@ class PaymentRequest(val recipient: Bytes, val amount: Long, val currency: Strin
     }
 }
 
-/** The bonds a payer hands over in answer to a [PaymentRequest]. */
 class Payment(val chains: List<BondChain>) {
     val amount: Long get() = chains.sumOf { it.amount }
 
@@ -39,10 +37,6 @@ class Payment(val chains: List<BondChain>) {
         return w.toByteArray()
     }
 
-    /**
-     * Checks every bond is valid and now belongs to [recipient]. Does not (cannot) rule out
-     * a double spend; the wallet checks its own history and the server checks the rest.
-     */
     fun verifyFor(recipient: Bytes, issuerPublicKey: ByteArray, nowSeconds: Long) {
         if (chains.isEmpty()) throw InvalidBondException("empty payment")
         if (chains.map { it.id }.toSet().size != chains.size) throw InvalidBondException("duplicate bond in payment")

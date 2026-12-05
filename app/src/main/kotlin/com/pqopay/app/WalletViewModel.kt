@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-/** Bonds of one denomination, for the home screen ledger. */
 data class BondGroup(val amount: Long, val count: Int, val daysLeft: Int)
 
 data class WalletUi(
@@ -70,13 +69,11 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // There's no card form yet; the dev server accepts any "dev_" token.
     fun load(amount: Long) = action("Adding money") {
         wallet.load(amount, "dev_" + UUID.randomUUID())
         "Added ${money(amount)}"
     }
 
-    /** Syncs with the server, or with no internet hands the report to a relay hub instead. */
     fun sync() = action("Syncing") {
         val r = try {
             wallet.sync()
@@ -91,17 +88,8 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * No internet: hand the pending report to a PQRelay hub on this Wi-Fi. The hub forwards
-     * it to the server; the bonds stay queued here until the next online sync confirms.
-     */
     fun relay() = action("Sending to the relay hub") { sendToHub() }
 
-    /**
-     * Hands the report to the hub and, if its firmware keeps server receipts, waits there
-     * for the server's signed answer, also collecting answers to earlier hand-offs. A
-     * receipt settles the payments just like an online sync, without needing internet.
-     */
     private suspend fun sendToHub(): String {
         _ui.update { it.copy(busy = "Looking for a relay hub") }
         val earlier = wallet.awaitingReceipts()
@@ -129,10 +117,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * Opening the app offline with payments waiting: try a nearby hub once per session.
-     * Android asks before joining, so this never connects without a tap.
-     */
     private fun relayIfOffline() {
         if (triedRelayThisSession || hasInternet()) return
         viewModelScope.launch {
@@ -169,7 +153,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Runs [block] under a busy label, then briefly shows its result or error. */
     private suspend fun work(label: String, block: suspend () -> String?): Boolean {
         _ui.update { it.copy(busy = label) }
         val result = runCatching { block() }

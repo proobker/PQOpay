@@ -5,10 +5,6 @@ import com.pqopay.core.crypto.Sha3
 import com.pqopay.core.crypto.SigningKey
 import java.util.Base64
 
-/**
- * Signs online API calls with the account key. The server checks the signature against
- * the public key it stored at registration, so there are no passwords or bearer tokens.
- */
 object RequestAuth {
     const val HEADER_ACCOUNT = "X-PQO-Account"
     const val HEADER_TIME = "X-PQO-Time"

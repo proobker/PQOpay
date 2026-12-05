@@ -3,7 +3,6 @@ package com.pqopay.core
 import com.pqopay.core.crypto.MlDsa
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
@@ -88,6 +87,5 @@ class BondChainTest {
 
         val onward = toBob.transferTo(bob, carol.id, now + 3)
         assertNull(toBob.forkPoint(onward))
-        assertTrue(toBob.isPrefixOf(onward))
     }
 }

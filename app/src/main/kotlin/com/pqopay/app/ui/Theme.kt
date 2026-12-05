@@ -41,7 +41,6 @@ private val colors = lightColorScheme(
     error = Ink.rust,
 )
 
-/** Tabular figures so amounts don't jiggle as digits change. */
 private const val TNUM = "tnum"
 
 private val type = Typography(

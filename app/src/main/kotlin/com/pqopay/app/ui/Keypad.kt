@@ -23,10 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * Amount being typed, kept as text so "12." and "12.0" display the way they were typed.
- * Limited to seven whole digits and two decimals.
- */
 @JvmInline
 value class Entry(val text: String = "") {
     fun press(key: Char): Entry = when {
@@ -39,7 +35,6 @@ value class Entry(val text: String = "") {
         else -> Entry(text + key)
     }
 
-    /** Minor units, or 0 if nothing valid has been typed. */
     val minor: Long
         get() {
             if (text.isEmpty()) return 0

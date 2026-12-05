@@ -6,10 +6,6 @@ import com.pqopay.core.crypto.SigningKey
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 
-/**
- * A fixed-value note minted by the issuer against real money that was loaded into an
- * account. It names its first owner by key hash; after that it moves through [Hop]s.
- */
 class Bond(
     val id: Bytes,
     val amount: Long,
@@ -36,7 +32,6 @@ class Bond(
         .raw(issuerSignature)
         .toByteArray()
 
-    /** Hash that the first hop links back to. */
     fun digest(): Bytes = Sha3.hash(encode())
 
     private fun body() = signedBody(id, amount, currency, issuedAt, expiresAt, owner)

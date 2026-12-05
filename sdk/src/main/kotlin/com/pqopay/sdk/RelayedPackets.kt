@@ -7,11 +7,6 @@ import com.pqopay.core.ByteWriter
 import com.pqopay.core.Bytes
 import com.pqopay.core.SyncReceipt
 
-/**
- * Packets handed to relays that the server hasn't answered yet: for each, its hash and
- * which bonds (at which hop count) it reported. A receipt for the hash clears exactly
- * those. Old entries are dropped, since an online sync settles them anyway.
- */
 internal class RelayedPackets private constructor(
     private val entries: LinkedHashMap<Bytes, Entry>,
 ) {
@@ -25,7 +20,6 @@ internal class RelayedPackets private constructor(
 
     fun hashes(): List<Bytes> = entries.keys.toList()
 
-    /** The bonds the packet reported, or null if it isn't one of ours (or was settled). */
     fun remove(hash: Bytes): Map<Bytes, Int>? = entries.remove(hash)?.chains
 
     fun clear() = entries.clear()
@@ -47,7 +41,6 @@ internal class RelayedPackets private constructor(
         fun decode(bytes: ByteArray?): RelayedPackets {
             val map = LinkedHashMap<Bytes, Entry>()
             if (bytes == null) return RelayedPackets(map)
-            // Only bookkeeping: if it can't be read, start empty and let online sync settle it.
             runCatching {
                 val r = ByteReader(bytes)
                 if (r.u8() != VERSION) return RelayedPackets(map)

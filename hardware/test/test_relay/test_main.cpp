@@ -1,4 +1,3 @@
-// On-device tests for the relay protocol: pio test -e field
 #include <Arduino.h>
 #include <string.h>
 #include <unity.h>
@@ -18,7 +17,7 @@ static size_t make_env(size_t n, uint64_t ctr) {
 }
 
 void test_seal_open_roundtrip() {
-  size_t e = make_env(2600, 0x100000001ULL);  // ~ ML-DSA-44 signed tx
+  size_t e = make_env(2600, 0x100000001ULL);
   TEST_ASSERT_EQUAL(2600 + 26, e);
   uint16_t hub;
   uint64_t ctr;
@@ -34,7 +33,7 @@ void test_tamper_rejected() {
   env[20] ^= 1;
   TEST_ASSERT_EQUAL(-1, open(KEY, env, e, pt));
   env[20] ^= 1;
-  env[3] ^= 1;  // counter is authenticated too
+  env[3] ^= 1;
   TEST_ASSERT_EQUAL(-1, open(KEY, env, e, pt));
   uint8_t bad[32] = {0};
   env[3] ^= 1;
@@ -46,7 +45,7 @@ void test_fragment_reassemble_with_dups_and_reorder() {
   size_t n = frag_count(e);
   TEST_ASSERT_EQUAL(98, n);
   size_t done = 0;
-  for (size_t i = n; i-- > 0;) {  // reverse order, each frame twice
+  for (size_t i = n; i-- > 0;) {
     size_t fl = make_frame(7, env, e, i, frame);
     done |= rx.push(frame, fl);
     done |= rx.push(frame, fl);
@@ -58,7 +57,7 @@ void test_fragment_reassemble_with_dups_and_reorder() {
 void test_partial_message_dropped_on_new_msg() {
   size_t e = make_env(500, 10);
   size_t fl = make_frame(1, env, e, 0, frame);
-  TEST_ASSERT_EQUAL(0, rx.push(frame, fl));  // msg 1 never finishes
+  TEST_ASSERT_EQUAL(0, rx.push(frame, fl));
   size_t done = 0;
   for (size_t i = 0; i < frag_count(e); i++) done = rx.push(frame, make_frame(2, env, e, i, frame));
   TEST_ASSERT_EQUAL(e, done);
@@ -68,8 +67,8 @@ void test_ack() {
   uint8_t a[ACK_LEN];
   make_ack(KEY, 42, 77, 3, ST_OK, a);
   TEST_ASSERT_EQUAL(ST_OK, check_ack(KEY, 42, 77, 3, a, ACK_LEN));
-  TEST_ASSERT_EQUAL(-1, check_ack(KEY, 42, 78, 3, a, ACK_LEN));  // ack for another message counter
-  a[3] = ST_REJECTED;                                            // forged status
+  TEST_ASSERT_EQUAL(-1, check_ack(KEY, 42, 78, 3, a, ACK_LEN));
+  a[3] = ST_REJECTED;
   TEST_ASSERT_EQUAL(-1, check_ack(KEY, 42, 77, 3, a, ACK_LEN));
 }
 
@@ -88,7 +87,7 @@ void test_segment_header() {
   TEST_ASSERT_TRUE(h.xfer == 0xA1B2C3D4);
   TEST_ASSERT_EQUAL(14, h.idx);
   TEST_ASSERT_EQUAL(15, h.total);
-  put_seg(b, {1, 15, 15});  // idx out of range
+  put_seg(b, {1, 15, 15});
   TEST_ASSERT_FALSE(get_seg(b, SEG_HDR, &h));
   TEST_ASSERT_EQUAL(1, seg_count(SEG_DATA));
   TEST_ASSERT_EQUAL(2, seg_count(SEG_DATA + 1));

@@ -1,11 +1,5 @@
-// FIELD HUB (no mobile signal).
-// The phone joins this hub's Wi-Fi AP (creds from the QR sticker) and makes the SAME request it would
-// make to the PQOpay server: POST /v1/sync, Content-Type application/x-pqo-sealed, body =
-// PqoPay.relayPacket(). The hub stores the packet in flash, sends it over nRF24 to the gateway in
-// segments, and deletes it only after the gateway's authenticated ack says the server is done with it.
-// The gateway then passes on the server's signed receipt; the hub keeps the last few and serves them at
-// GET /v1/receipt/<packet hash>, so the phone can confirm delivery without internet (PQOpay
-// docs/relay-receipts.md). The hub never needs to trust a receipt: the phone checks its signature.
+// Field hub: takes sealed sync packets from phones over Wi-Fi, stores them in flash and forwards
+// them to the gateway. Serves the server's receipts at GET /v1/receipt/<hash>.
 #include <Arduino.h>
 #include <LittleFS.h>
 #include <Preferences.h>
@@ -22,17 +16,15 @@ static Radio radio(PIN_RF_CE, PIN_RF_CSN);
 static WebServer web(80);
 static Preferences prefs;
 
-static uint32_t boot_no, seq;  // counter = boot_no<<32 | seq, strictly increasing across reboots
+static uint32_t boot_no, seq;
 static uint8_t txbuf[relay::TX_MAX], env[relay::ENV_MAX];
-static uint32_t last_try, wait_ms;  // wait_ms = 0 -> send now
+static uint32_t last_try, wait_ms;
 
-static relay::Reassembler down;     // gateway -> field messages (receipts)
+static relay::Reassembler down;
 static uint8_t downpt[relay::TX_MAX];
 constexpr int RECEIPTS_KEPT = 32;
-constexpr uint32_t RECEIPT_WAIT_MS = 8000;  // the gateway sends it right after its final ack
+constexpr uint32_t RECEIPT_WAIT_MS = 8000;
 
-// Queue = one file per packet in /q, zero-padded names so the oldest has the smallest name.
-// Receipts live the same way in /r.
 static String oldest(int* count = nullptr, const char* dir = "/q") {
   String best;
   int n = 0;
@@ -47,10 +39,9 @@ static String oldest(int* count = nullptr, const char* dir = "/q") {
 
 static void reply(int code, const char* json) { web.send(code, "application/json", json); }
 
-// ---- phone upload: body streamed straight to flash (packets can be 100s of KB) ----
 static File up;
 static size_t up_len;
-static int up_err = 400;  // 0 = upload ok; stays 400 if the body never came in as raw bytes
+static int up_err = 400;
 
 static void handle_raw() {
   HTTPRaw& r = web.raw();
@@ -69,7 +60,6 @@ static void handle_raw() {
   }
 }
 
-// POST /v1/sync   Content-Type: application/x-pqo-sealed   body: PqoPay.relayPacket() bytes
 static void handle_sync() {
   int err = up_err ? up_err : (up_len == 0 ? 400 : 0);
   up_err = 400;
@@ -78,7 +68,8 @@ static void handle_sync() {
     prefs.putUInt("fno", no);
     char path[24];
     snprintf(path, sizeof path, "/q/%010lu", (unsigned long)no);
-    if (LittleFS.rename("/tmp.bin", path)) {  // write-then-rename: power loss never leaves half a packet in /q
+    // Write then rename, so power loss never leaves half a packet in the queue.
+    if (LittleFS.rename("/tmp.bin", path)) {
       wait_ms = 0;
       char buf[64];
       snprintf(buf, sizeof buf, "{\"queued\":true,\"bytes\":%u}", (unsigned)up_len);
@@ -108,8 +99,6 @@ static int hex_val(char c) {
   return -1;
 }
 
-// GET /v1/receipt/<64 hex>: the stored receipt for that packet hash (raw bytes), or 404.
-// Registered as the not-found handler, since WebServer has no path parameters here.
 static void handle_other() {
   static const char PREFIX[] = "/v1/receipt/";
   String uri = web.uri();
@@ -150,7 +139,6 @@ static void store_receipt(const uint8_t* r, size_t n) {
   Serial.printf("receipt stored (%u B)%s\n", (unsigned)n, ok ? "" : ": flash write failed");
 }
 
-// After the gateway's final ack: listen briefly for the server's receipt for this transfer.
 static void wait_receipt(uint32_t xfer) {
   down.reset();
   for (uint32_t t0 = millis(); millis() - t0 < RECEIPT_WAIT_MS;) {
@@ -175,16 +163,13 @@ static void wait_receipt(uint32_t xfer) {
   Serial.println("no receipt from the gateway (phone confirms at its next online sync)");
 }
 
-// ---- radio ----
 static void backoff() {
   last_try = millis();
   wait_ms = wait_ms ? min<uint32_t>(wait_ms * 2, RETRY_MAX_MS) : RETRY_MIN_MS;
 }
 
-// Seals pt (one segment) with a fresh counter, sends it, waits for the gateway's ack.
-// Returns the ack status, or -1 if the gateway is unreachable / never answered.
 static int send_segment(const uint8_t* pt, size_t n) {
-  uint64_t ctr = ((uint64_t)boot_no << 32) | ++seq;  // fresh counter (= fresh nonce) for every attempt
+  uint64_t ctr = ((uint64_t)boot_no << 32) | ++seq;
   uint16_t msg = (uint16_t)seq;
   size_t e = relay::seal(KEY, FIELD_HUB_ID, ctr, pt, n, env);
   if (!e) return -1;
@@ -209,7 +194,7 @@ static int send_segment(const uint8_t* pt, size_t n) {
 
 static void send_oldest() {
   String path = oldest();
-  if (path.isEmpty()) {  // idle: rescan rarely; an upload wakes us immediately
+  if (path.isEmpty()) {
     last_try = millis();
     wait_ms = RETRY_MIN_MS;
     return;
@@ -232,21 +217,22 @@ static void send_oldest() {
   }
   f.close();
 
-  if (st == relay::ST_OK || st == relay::ST_REJECTED) {  // server has it, or it can never be accepted (400/401)
+  if (st == relay::ST_OK || st == relay::ST_REJECTED) {
     LittleFS.remove(path);
     wait_ms = 0;
     if (st == relay::ST_OK) wait_receipt(xfer);
   } else {
-    backoff();  // gateway out of range / server unreachable: keep it, resend the whole packet later
+    backoff();
   }
 }
 
 void setup() {
   Serial.begin(115200);
-  delay(2000);  // C3 native USB re-enumerates after reset; give the serial monitor time to attach
+  delay(2000);
   prefs.begin("relay");
   boot_no = prefs.getUInt("boot", 0) + 1;
-  prefs.putUInt("boot", boot_no);  // persisted BEFORE first use, so counters never repeat
+  // Saved before first use so nonce counters never repeat across reboots.
+  prefs.putUInt("boot", boot_no);
 
   if (!LittleFS.begin(true)) Serial.println("LittleFS failed");
   LittleFS.mkdir("/q");
@@ -263,18 +249,18 @@ void setup() {
   radio.startListening();
 
 #ifdef LINK_ESPNOW
-  WiFi.softAP(FIELD_AP_SSID, FIELD_AP_PASS, radio.channel);  // ESP-NOW only works on the gateway's channel
+  // ESP-NOW only works on the gateway's channel.
+  WiFi.softAP(FIELD_AP_SSID, FIELD_AP_PASS, radio.channel);
 #else
   WiFi.softAP(FIELD_AP_SSID, FIELD_AP_PASS);
 #endif
   web.on("/v1/sync", HTTP_POST, handle_sync, handle_raw);
   web.on("/status", HTTP_GET, handle_status);
-  web.onNotFound(handle_other);  // GET /v1/receipt/<hash>
+  web.onNotFound(handle_other);
   web.begin();
   Serial.printf("field hub %d up, AP %s at %s\n", FIELD_HUB_ID, FIELD_AP_SSID, WiFi.softAPIP().toString().c_str());
 }
 
-// Bench test without a phone: type 't' in the serial monitor to queue a 3 KB dummy packet.
 static void serial_test() {
   if (Serial.read() != 't') return;
   char path[24];

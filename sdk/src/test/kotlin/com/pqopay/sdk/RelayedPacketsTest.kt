@@ -26,7 +26,7 @@ class RelayedPacketsTest {
         val back = RelayedPackets.decode(r.encode())
         assertEquals(listOf(hash), back.hashes())
         assertEquals(mapOf(paid.id to 1), back.remove(hash))
-        assertNull(back.remove(hash))   // a receipt only settles a packet once
+        assertNull(back.remove(hash))
     }
 
     @Test

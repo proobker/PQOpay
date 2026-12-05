@@ -13,12 +13,12 @@ namespace relay {
 
 constexpr size_t FRAME_MAX = 32;
 constexpr size_t DATA_HDR = 5;
-constexpr size_t DATA_CHUNK = FRAME_MAX - DATA_HDR;   // 27
+constexpr size_t DATA_CHUNK = FRAME_MAX - DATA_HDR;
 constexpr size_t MAX_FRAGS = 255;
 constexpr size_t ENV_HDR = 2 + 8;
 constexpr size_t TAG_LEN = 16;
-constexpr size_t ENV_MAX = DATA_CHUNK * MAX_FRAGS;    // 6885
-constexpr size_t TX_MAX = ENV_MAX - ENV_HDR - TAG_LEN; // 6859 bytes of signed tx per message
+constexpr size_t ENV_MAX = DATA_CHUNK * MAX_FRAGS;
+constexpr size_t TX_MAX = ENV_MAX - ENV_HDR - TAG_LEN;
 constexpr size_t ACK_LEN = 4 + TAG_LEN;
 
 enum : uint8_t { T_DATA = 1, T_ACK = 2 };
@@ -30,8 +30,8 @@ enum : uint8_t { ST_OK = 0, ST_REJECTED = 1, ST_RETRY = 2, ST_RESTART = 3 };
 // Segment plaintext: xfer_id(4) | seg_idx(2) | seg_total(2) | data. The header is inside the GCM
 // envelope, so segments can't be reordered or mixed between packets.
 constexpr size_t SEG_HDR = 8;
-constexpr size_t SEG_DATA = TX_MAX - SEG_HDR;  // 6851
-constexpr size_t PACKET_MAX = 256 * 1024;      // flash-backed on both hubs
+constexpr size_t SEG_DATA = TX_MAX - SEG_HDR;
+constexpr size_t PACKET_MAX = 256 * 1024;
 
 struct SegHdr {
   uint32_t xfer;

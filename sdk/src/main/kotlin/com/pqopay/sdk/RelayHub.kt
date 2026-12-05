@@ -21,25 +21,8 @@ import java.net.URL
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/**
- * Hands [PqoPay.relayPacket] to a PQRelay field hub: an ESP32 with its own Wi-Fi and no
- * internet, which stores the packet and forwards it (hub to gateway to server) on its
- * own. See hardware/docs/APP_INTEGRATION.md.
- *
- * The hub's network has no internet, so Android would route traffic over mobile data
- * instead. Requests are sent through the Wi-Fi network itself: the one the phone is on if
- * that's a hub, otherwise (Android 10+, with [join] set) Android is asked to connect to a
- * nearby hub just for this app. The system shows a one-tap prompt for that, the phone's
- * own Wi-Fi and data are left alone, and the hub is dropped again once the packet is sent. The packet is already
- * sealed with ML-KEM, so the hub's plain HTTP exposes nothing; the app still has to allow
- * cleartext to [address] in its network security config.
- *
- * Accepted means queued on the hub, not yet on the server. The phone keeps its bonds
- * queued and finds out at its next online [PqoPay.sync]; the server ignores repeats.
- */
 class RelayHub(
     context: Context,
-    /** Hubs to join on their own, if the phone isn't already on one: SSID prefix and WPA2 key. */
     private val join: Join? = null,
     private val address: String = DEFAULT_ADDRESS,
 ) {
@@ -49,20 +32,10 @@ class RelayHub(
 
     class Queued(val bytes: Int, val waitingOnHub: Int?)
 
-    /** What came of [deliver]: the hand-off, plus any server receipts the hub had for us. */
     class Delivery(val queued: Queued?, val receipts: List<ByteArray>, val hubSupportsReceipts: Boolean)
 
     class NotAHubException(message: String) : IOException(message)
 
-    suspend fun send(packet: ByteArray): Queued = onHubWifi { net -> post(net, packet) }
-
-    /**
-     * Hands [packet] (if any) to the hub, then, while still on its Wi-Fi, asks for server
-     * receipts for [awaiting] packet hashes (earlier ones and this one) for up to [waitMs].
-     * Stops early once every hash is answered. Hubs whose firmware doesn't keep receipts
-     * (no `"receipts":true` in /status) are left straight after the hand-off.
-     * [onQueued] runs as soon as the hub has stored the packet, so the UI can say so.
-     */
     suspend fun deliver(
         packet: ByteArray?,
         awaiting: List<ByteArray>,
@@ -79,7 +52,6 @@ class RelayHub(
         val end = System.currentTimeMillis() + waitMs
         while (left.isNotEmpty()) {
             for (hash in left.toList()) {
-                // A failed poll mustn't turn a successful hand-off into an error.
                 val (code, bytes) = runCatching { httpBytes(net, "GET", "/v1/receipt/$hash") }
                     .getOrElse { 0 to ByteArray(0) }
                 if (code == 200 && bytes.isNotEmpty()) {
@@ -104,7 +76,6 @@ class RelayHub(
         }
     }
 
-    /** The hub's /status JSON; throws [NotAHubException] if this Wi-Fi isn't a hub. */
     private fun status(net: Network): JSONObject? {
         val (status, body) = http(net, "GET", "/status", null)
         if (status != 200) return null
@@ -113,15 +84,9 @@ class RelayHub(
         return json
     }
 
-    /** How many packets the hub is still holding for the server. */
-    suspend fun waiting(): Int? = onHubWifi { waiting(it) }
-
     private fun waiting(net: Network): Int? = status(net)?.optInt("queued")
 
-    /**
-     * Runs [block] on a hub's Wi-Fi: the current one if it is a hub, otherwise one Android
-     * connects to for us.
-     */
+    // Hubs have no internet, so requests are bound to the hub's Wi-Fi network rather than the default route.
     private suspend fun <T> onHubWifi(block: (Network) -> T): T {
         val current = runCatching { onWifi(wifiRequest(null), CURRENT_WIFI_WAIT_MS, block) }
         current.getOrNull()?.let { return it }
@@ -146,7 +111,6 @@ class RelayHub(
             .apply { if (spec != null) setNetworkSpecifier(spec) }
             .build()
 
-    /** Waits for a Wi-Fi network matching [request] and runs [block] on it. */
     private suspend fun <T> onWifi(request: NetworkRequest, waitMs: Long, block: (Network) -> T): T {
         var callback: ConnectivityManager.NetworkCallback? = null
         try {
@@ -206,16 +170,12 @@ class RelayHub(
     }
 
     companion object {
-        /** The field hub's own access point. */
         const val DEFAULT_ADDRESS = "http://192.168.4.1"
         const val MAX_PACKET = 256 * 1024
-        /** Field hubs are named PQRelay-Hub1, PQRelay-Hub2, ... */
         const val HUB_SSID_PREFIX = "PQRelay-"
 
         private const val CURRENT_WIFI_WAIT_MS = 3_000L
-        /** Scanning, the user's tap on the prompt and the WPA2 handshake. */
         private const val JOIN_WAIT_MS = 60_000L
-        /** The gateway delivered within ~20 s in testing; wait a little longer than that. */
         const val RECEIPT_WAIT_MS = 45_000L
         private const val RECEIPT_POLL_MS = 2_000L
     }

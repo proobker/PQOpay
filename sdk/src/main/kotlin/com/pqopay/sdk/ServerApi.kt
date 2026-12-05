@@ -18,12 +18,7 @@ import java.util.Base64
 
 class ServerException(val status: Int, message: String) : IOException(message)
 
-/**
- * Thin HTTP client for the PQOpay server. Request bodies are sealed to the server's
- * transport key and replies come back sealed to this wallet's [KemKey].
- */
 internal class ServerApi(private val baseUrl: String) {
-
     class Issuer(val publicKey: ByteArray, val transportKey: ByteArray, val transportKeySignature: ByteArray, val currency: String)
 
     class SyncResult(val accepted: Int, val rejected: List<String>, val doubleSpends: List<String>)
@@ -57,7 +52,6 @@ internal class ServerApi(private val baseUrl: String) {
         return bonds(opened(kem, call("POST", "/v1/load", sealed, Sealed.CONTENT_TYPE, headers)))
     }
 
-    /** [sealedBatch] is a SyncBatch already sealed with [Sealed.SYNC_REQUEST]. */
     suspend fun sync(kem: KemKey, sealedBatch: ByteArray): SyncResult {
         val json = opened(kem, call("POST", "/v1/sync", sealedBatch, Sealed.CONTENT_TYPE))
         return SyncResult(
@@ -67,7 +61,6 @@ internal class ServerApi(private val baseUrl: String) {
         )
     }
 
-    /** [sealedBatch] is a SyncBatch already sealed with [Sealed.REFRESH_REQUEST]. */
     suspend fun refresh(kem: KemKey, sealedBatch: ByteArray): RefreshResult {
         val json = opened(kem, call("POST", "/v1/refresh", sealedBatch, Sealed.CONTENT_TYPE))
         return RefreshResult(bonds(json), json.getJSONArray("retired").strings().map(Bytes::fromHex))

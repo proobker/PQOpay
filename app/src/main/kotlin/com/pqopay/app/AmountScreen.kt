@@ -24,7 +24,6 @@ import com.pqopay.app.ui.Keypad
 import com.pqopay.app.ui.Slab
 import com.pqopay.app.ui.currencyLabel
 
-/** Amount entry shared by "add money" and "receive". */
 @Composable
 fun AmountScreen(
     title: String,

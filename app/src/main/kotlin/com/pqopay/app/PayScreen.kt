@@ -154,15 +154,13 @@ private fun Line(label: String, value: String) {
     }
 }
 
-/** Loops through the frames; the receiver picks them up in whatever order it catches them. */
 @Composable
 private fun CyclingQr(frames: List<String>) {
     val bitmaps = remember(frames) { frames.map { QrCodes.render(it, 900).asImageBitmap() } }
     var index by remember { mutableIntStateOf(0) }
     LaunchedEffect(bitmaps) {
         while (true) {
-            // A fixed beat can fall into step with the scanner's own and skip the same
-            // frame every cycle; a little jitter makes every frame show up eventually.
+            // Jitter so a fixed beat can't fall into step with the scanner and skip the same frame forever.
             delay(FRAME_MS + kotlin.random.Random.nextLong(FRAME_JITTER_MS))
             index = (index + 1) % bitmaps.size
         }

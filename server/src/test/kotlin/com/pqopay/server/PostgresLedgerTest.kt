@@ -10,7 +10,6 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 
-/** Same rules as the in-memory store, against a real PostgreSQL started for the test run. */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PostgresLedgerTest : LedgerContract() {
     private lateinit var pg: EmbeddedPostgres

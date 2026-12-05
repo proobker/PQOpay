@@ -1,8 +1,5 @@
 package com.pqopay.core
 
-/**
- * Immutable byte string with value equality, so ids and key hashes can be used as map keys.
- */
 class Bytes(bytes: ByteArray) {
     private val data = bytes.copyOf()
 

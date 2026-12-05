@@ -18,12 +18,6 @@ import java.net.URI
 import java.util.Base64
 import kotlin.system.exitProcess
 
-/**
- * End-to-end check against a running server, speaking the same protocol as the SDK:
- *   ./gradlew :server:smoke -PserverUrl=https://pqopay.onrender.com
- * Creates throwaway accounts, loads fake dev_ money, and leaves one of them frozen
- * (the double-spend check), so only run it against a server with dev payments on.
- */
 fun main(args: Array<String>) {
     val base = (args.firstOrNull() ?: "http://127.0.0.1:8080").trimEnd('/')
     val smoke = Smoke(base)
@@ -143,7 +137,7 @@ private class Smoke(private val base: String) {
     private fun http(method: String, path: String, body: ByteArray? = null, headers: Map<String, String> = emptyMap()): Pair<Int, ByteArray> {
         val conn = URI(base + path).toURL().openConnection() as HttpURLConnection
         conn.requestMethod = method
-        conn.connectTimeout = 90_000 // a sleeping free instance takes ~50 s to wake
+        conn.connectTimeout = 90_000
         conn.readTimeout = 90_000
         headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
         if (body != null) {

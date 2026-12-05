@@ -23,34 +23,17 @@ import java.security.SecureRandom
 
 class PqoPayConfig(
     val serverUrl: String,
-    /**
-     * Pin the issuer key in release builds. If left null it is fetched from the server on
-     * first setup, which trusts whatever server the device first talks to.
-     */
+    // Pin this in release builds; otherwise the first server the wallet reaches is trusted.
     val issuerPublicKey: ByteArray? = null,
     val qrFrameBytes: Int = QrFrames.DEFAULT_FRAME_BYTES,
 )
 
 class PaymentException(message: String) : Exception(message)
 
-/** Frames to show as an animated QR, in a loop, until the receiver has them all. */
 class OutgoingPayment(val amount: Long, val frames: List<String>)
 
 class SyncSummary(val accepted: Int, val rejected: List<String>, val doubleSpends: List<String>)
 
-/**
- * Entry point to the SDK. One instance per process; every method is safe to call from
- * any coroutine.
- *
- * Offline flow:
- *  1. receiver calls [requestPayment] and shows the QR text,
- *  2. payer scans it and calls [pay], then shows the returned frames,
- *  3. receiver scans frames into a [Chunks.Assembler] and hands the payload to [receive].
- *
- * Anything that moved offline is queued and reported by [sync] when online. When there is
- * no connection, [relayPacket] gives the same report sealed for the server, for whatever
- * relay link the host app provides.
- */
 class PqoPay private constructor(
     private val config: PqoPayConfig,
     private val store: SecureStore,
@@ -64,7 +47,6 @@ class PqoPay private constructor(
     private val kem = KemKey(state.kemSeed)
     private val random = SecureRandom()
 
-    /** This wallet's account id, which is also its address for receiving bonds. */
     val accountId: Bytes get() = key.id
 
     val currency: String get() = state.currency
@@ -77,7 +59,6 @@ class PqoPay private constructor(
 
     suspend fun pendingSyncCount(): Int = lock.withLock { state.unsynced.size }
 
-    /** Registers the wallet with the server. Needs a connection once; afterwards offline is fine. */
     suspend fun setUp() = lock.withLock {
         if (state.issuerKey == null || state.transportKey == null) {
             val issuer = api.issuer()
@@ -97,7 +78,6 @@ class PqoPay private constructor(
         save()
     }
 
-    /** Pays real money in through the server and stores the minted bonds. */
     suspend fun load(amount: Long, paymentToken: String): Long = lock.withLock {
         val issuer = issuerKey()
         val minted = online { api.load(key, kem, transportKey(), amount, paymentToken) }
@@ -109,11 +89,6 @@ class PqoPay private constructor(
 
     fun requestPayment(amount: Long): PaymentRequest = PaymentRequest(accountId, amount, state.currency)
 
-    /**
-     * Signs bonds over to the requester. The bonds leave the wallet before the frames are
-     * returned, so a crash can't leave us showing a payment for bonds we still think we own.
-     * The payment can be shown again with [lastPayment] if the receiver missed it.
-     */
     suspend fun pay(request: PaymentRequest): OutgoingPayment = lock.withLock {
         if (request.currency != state.currency) throw PaymentException("wallet holds ${state.currency}, not ${request.currency}")
         if (request.recipient == accountId) throw PaymentException("cannot pay yourself")
@@ -125,6 +100,7 @@ class PqoPay private constructor(
                 if (spendable.sumOf { it.amount } < request.amount) "not enough money" else "no exact change for this amount",
             )
 
+        // Bonds leave the wallet before the frames are shown, so a crash can't leave them spendable twice.
         val sent = picked.map { it.transferTo(key, request.recipient, now) }
         for (chain in sent) {
             state.held.remove(chain.id)
@@ -139,10 +115,6 @@ class PqoPay private constructor(
 
     suspend fun lastPayment(): OutgoingPayment? = lock.withLock { outgoing() }
 
-    /**
-     * Accepts a scanned payment addressed to this wallet and returns the amount received.
-     * Rejects anything already seen at the same or a later hop.
-     */
     suspend fun receive(payload: ByteArray): Long = lock.withLock {
         val payment = Payment.decode(payload)
         try {
@@ -159,22 +131,16 @@ class PqoPay private constructor(
         payment.amount
     }
 
-    /** Reports everything that moved offline. Bonds stay queued until the server has them. */
     suspend fun sync(): SyncSummary = lock.withLock {
         if (state.unsynced.isEmpty()) return@withLock SyncSummary(0, emptyList(), emptyList())
         val result = online { api.sync(kem, sealedBatch(state.unsynced.values.toList(), Sealed.SYNC_REQUEST)) }
         state.unsynced.clear()
         save()
-        relayed.clear()   // that report covered everything relays were carrying
+        relayed.clear()
         relayedStore.write(relayed.encode())
         SyncSummary(result.accepted, result.rejected, result.doubleSpends)
     }
 
-    /**
-     * Swaps the wallet's bonds for freshly minted ones. Do this before bonds expire, and for
-     * bonds that have reached the hop limit. Only bonds the server confirms it cashed in
-     * leave the wallet; anything it didn't recognise stays put.
-     */
     suspend fun refresh(): Long = lock.withLock {
         val issuer = issuerKey()
         val reported = (state.unsynced.values + state.held.values).distinctBy { it.id }
@@ -184,19 +150,12 @@ class PqoPay private constructor(
             state.held.remove(id)
             state.unsynced.remove(id)
         }
-        // Received bonds are reported as part of the refresh, so they no longer need syncing.
         reported.forEach { state.unsynced.remove(it.id) }
         result.fresh.forEach { addHeld(it) }
         save()
         result.fresh.sumOf { it.amount }
     }
 
-    /**
-     * The pending sync report, signed and sealed to the server, for a relay to carry to
-     * POST /v1/sync. Relays can't read or alter it. Returns null if there is nothing to
-     * report. Relays are one-way, so this doesn't clear the queue; the next [sync] does,
-     * and the server ignores anything it already has.
-     */
     suspend fun relayPacket(): ByteArray? = lock.withLock {
         if (state.unsynced.isEmpty()) return@withLock null
         val chains = state.unsynced.values.take(SyncBatch.MAX_CHAINS)
@@ -206,21 +165,13 @@ class PqoPay private constructor(
         packet
     }
 
-    /** Hashes of packets given to relays that no server receipt has answered yet. */
     suspend fun awaitingReceipts(): List<Bytes> = lock.withLock { relayed.hashes() }
 
-    /**
-     * Takes a [SyncReceipt] a relay brought back. Only a receipt signed by the issuer, for
-     * this account and for a packet this wallet handed out, counts; then whatever that
-     * packet reported leaves the sync queue, just as an online [sync] would. Returns null
-     * for anything else (forged, someone else's, or already applied).
-     */
     suspend fun applyReceipt(bytes: ByteArray): SyncSummary? = lock.withLock {
         val receipt = runCatching { SyncReceipt.decode(bytes) }.getOrNull() ?: return@withLock null
         if (receipt.account != accountId || !receipt.verify(issuerKey())) return@withLock null
         val sent = relayed.remove(receipt.packetHash) ?: return@withLock null
         for ((id, hops) in sent) {
-            // Leave it queued if it moved again since: the newer hops weren't in that packet.
             val now = state.unsynced[id] ?: continue
             if (now.hops.size <= hops) state.unsynced.remove(id)
         }
@@ -244,10 +195,6 @@ class PqoPay private constructor(
         if (queueSync) state.unsynced[chain.id] = chain
     }
 
-    /**
-     * Runs a server call, registering again first if the server has lost track of this
-     * account (a fresh database, for instance) and retrying once.
-     */
     private suspend fun <T> online(call: suspend () -> T): T = try {
         call()
     } catch (e: ServerException) {

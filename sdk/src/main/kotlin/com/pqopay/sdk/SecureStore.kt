@@ -10,12 +10,6 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * Encrypted file storage. The Android Keystore can't hold ML-DSA keys (no hardware
- * support yet), so the wallet's signing seed is kept in a file sealed with a
- * hardware-backed AES key instead. Writes go to a temp file first so a crash mid-write
- * never leaves a half-written wallet.
- */
 internal class SecureStore(context: Context, private val name: String) {
     private val dir = File(context.noBackupFilesDir, "pqopay").apply { mkdirs() }
     private val file = File(dir, "$name.bin")

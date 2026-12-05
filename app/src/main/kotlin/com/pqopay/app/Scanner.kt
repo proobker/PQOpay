@@ -25,7 +25,6 @@ import com.pqopay.app.ui.Ink
 import com.journeyapps.barcodescanner.DecoratedBarcodeView
 import com.journeyapps.barcodescanner.DefaultDecoderFactory
 
-/** Continuous QR scanner. Calls [onText] for every code it sees, including repeats. */
 @Composable
 fun QrScanner(modifier: Modifier = Modifier, onText: (String) -> Unit) {
     val context = LocalContext.current

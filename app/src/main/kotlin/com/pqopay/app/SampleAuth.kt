@@ -6,12 +6,7 @@ import com.pqopay.core.toHex
 import java.security.MessageDigest
 import java.security.SecureRandom
 
-/**
- * SAMPLE login, not real authentication. It keeps a name, phone number and a PIN hash on
- * this phone and gates the app behind the PIN. Nothing is checked by the server, there's
- * no OTP or KYC, and anyone with root access to the phone can read or reset it. The
- * wallet's real security is still its signing key, sealed by the Android Keystore.
- */
+// Demo login only: name, phone and PIN hash stay on the phone and the server never checks them.
 class SampleAuth(context: Context) {
     private val prefs = context.getSharedPreferences("sample_auth", Context.MODE_PRIVATE)
 
@@ -75,7 +70,6 @@ class SampleAuth(context: Context) {
 
         fun isValidPin(pin: String) = pin.length == PIN_LENGTH && pin.all(Char::isDigit)
 
-        /** Nepali mobile numbers: 10 digits starting with 97 or 98. */
         fun isValidPhone(phone: String) = phone.length == 10 && phone.all(Char::isDigit) && (phone.startsWith("98") || phone.startsWith("97"))
     }
 }

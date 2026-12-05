@@ -4,7 +4,6 @@ import java.io.ByteArrayOutputStream
 
 class MalformedDataException(message: String) : Exception(message)
 
-/** Big-endian writer for the binary formats. Everything on the wire goes through here. */
 class ByteWriter(initialSize: Int = 256) {
     private val out = ByteArrayOutputStream(initialSize)
 
@@ -29,7 +28,6 @@ class ByteWriter(initialSize: Int = 256) {
 
     fun raw(b: Bytes) = raw(b.toByteArray())
 
-    /** Length-prefixed (u32) byte string. */
     fun blob(b: ByteArray) = apply {
         u32(b.size.toLong())
         out.write(b)

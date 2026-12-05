@@ -1,9 +1,5 @@
-// GATEWAY HUB (has internet).
-// Receives sealed segments over nRF24, authenticates them, rebuilds the PQOpay relay packet in flash,
-// POSTs it to {server}/v1/sync exactly as the phone would, and returns the server's verdict to the
-// field hub as an authenticated ack, followed by the server's signed receipt (docs/relay-receipts.md in
-// PQOpay) so phones can confirm delivery at the field hub. The packet itself is sealed to the server (ML-KEM-768 + X25519)
-// and signed (ML-DSA-44), so neither hub can read or alter it.
+// Gateway: rebuilds packets from the field hub and POSTs them to {server}/v1/sync, then returns the
+// server's verdict and signed receipt. Packets are sealed end to end, so neither hub can read them.
 #include <Arduino.h>
 #include <HTTPClient.h>
 #include <LittleFS.h>
@@ -23,7 +19,7 @@ struct HubKey {
 static const HubKey HUBS[] = GW_HUB_KEYS;
 constexpr size_t NHUBS = sizeof HUBS / sizeof HUBS[0];
 
-struct Xfer {  // one packet being rebuilt per field hub
+struct Xfer {
   bool active;
   uint32_t id;
   uint16_t next, total;
@@ -35,12 +31,11 @@ static Preferences prefs;
 static relay::Reassembler rx;
 static uint8_t pt[relay::TX_MAX];
 
-// The server's receipt for the packet just POSTed (Pqo-Receipt header), waiting to go to the field hub.
 static uint8_t receipt[relay::RECEIPT_MAX];
 static size_t receipt_len;
-static bool last_was_final;  // the segment just handled completed a packet
+static bool last_was_final;
 static uint32_t last_xfer;
-static uint32_t gw_boot, gw_seq;  // gateway -> field counter = gw_boot<<32 | gw_seq, never repeats
+static uint32_t gw_boot, gw_seq;
 
 static int b64url_val(char c) {
   if (c >= 'A' && c <= 'Z') return c - 'A';
@@ -51,7 +46,6 @@ static int b64url_val(char c) {
   return -1;
 }
 
-// base64url (padding optional) -> out. Returns the length, 0 if it doesn't fit or isn't base64.
 static size_t b64url_decode(const String& s, uint8_t* out, size_t cap) {
   uint32_t acc = 0;
   int bits = 0;
@@ -72,7 +66,6 @@ static size_t b64url_decode(const String& s, uint8_t* out, size_t cap) {
   return n;
 }
 
-// PQOpay docs/relay-protocol.md: 200 = done, 400/401 = never acceptable, anything else = retry later.
 static uint8_t post_packet(const char* path) {
   if (WiFi.status() != WL_CONNECTED) return relay::ST_RETRY;
   File f = LittleFS.open(path, "r");
@@ -80,8 +73,8 @@ static uint8_t post_packet(const char* path) {
   WiFiClient plain;
   WiFiClientSecure tls;
   bool https = strncmp(GW_SERVER_URL, "https", 5) == 0;
-  if (https) tls.setCACert(GW_SERVER_ROOT_CA);  // plain http is OK too: the packet is already sealed end to end
-  tls.setTimeout(HTTP_TIMEOUT_MS / 1000);  // TLS read/handshake limit (seconds): a sleeping server must not freeze the hub
+  if (https) tls.setCACert(GW_SERVER_ROOT_CA);
+  tls.setTimeout(HTTP_TIMEOUT_MS / 1000);
   HTTPClient http;
   if (!http.begin(https ? (WiFiClient&)tls : plain, GW_SERVER_URL)) return relay::ST_RETRY;
   http.setConnectTimeout(HTTP_TIMEOUT_MS);
@@ -99,7 +92,6 @@ static uint8_t post_packet(const char* path) {
   return relay::ST_RETRY;
 }
 
-// Applies one authenticated segment. Returns the status to ack with.
 static uint8_t on_segment(size_t hub_i, const uint8_t* p, size_t n) {
   relay::SegHdr h;
   if (!relay::get_seg(p, n, &h)) return relay::ST_REJECTED;
@@ -107,13 +99,13 @@ static uint8_t on_segment(size_t hub_i, const uint8_t* p, size_t n) {
   char path[16];
   snprintf(path, sizeof path, "/in%u.bin", HUBS[hub_i].id);
 
-  bool dup = x.active && h.xfer == x.id && h.idx + 1 == x.next;  // our ack got lost, field resent
+  bool dup = x.active && h.xfer == x.id && h.idx + 1 == x.next;
   if (h.idx == 0 && !dup) {
     x = {true, h.xfer, 0, h.total};
     LittleFS.remove(path);
   } else if (!dup && !(x.active && h.xfer == x.id && h.idx == x.next && h.total == x.total)) {
     x.active = false;
-    return relay::ST_RESTART;  // we rebooted or missed a segment: start the packet over
+    return relay::ST_RESTART;
   }
   if (!dup) {
     File f = LittleFS.open(path, "a");
@@ -121,18 +113,16 @@ static uint8_t on_segment(size_t hub_i, const uint8_t* p, size_t n) {
     if (f) f.close();
     if (!ok) {
       x.active = false;
-      return relay::ST_RETRY;  // flash trouble: field backs off and resends later
+      return relay::ST_RETRY;
     }
     x.next++;
   }
   Serial.printf("hub %u xfer %lu seg %u/%u%s\n", HUBS[hub_i].id, (unsigned long)x.id, h.idx + 1, h.total, dup ? " (dup)" : "");
   last_was_final = h.idx + 1 == h.total;
   last_xfer = h.xfer;
-  return h.idx + 1 == h.total ? post_packet(path) : relay::ST_OK;  // server is idempotent, so a dup re-POST is safe
+  return h.idx + 1 == h.total ? post_packet(path) : relay::ST_OK;
 }
 
-// Sends the server's receipt to the field hub as one sealed DIR_DOWN message. Best effort: if it's lost,
-// the phone confirms at its next online sync instead.
 static void send_receipt(size_t hi, uint32_t xfer) {
   static uint8_t msgpt[relay::TX_MAX], envb[relay::ENV_MAX];
   msgpt[0] = relay::MSG_RECEIPT;
@@ -141,7 +131,7 @@ static void send_receipt(size_t hi, uint32_t xfer) {
   uint64_t ctr = ((uint64_t)gw_boot << 32) | ++gw_seq;
   size_t e = relay::seal(HUBS[hi].key, HUBS[hi].id, ctr, msgpt, relay::RECEIPT_HDR + receipt_len, envb, relay::DIR_DOWN);
   if (!e) return;
-  delay(30);  // the field hub has just read our ack; let it start listening for this
+  delay(30);
   uint8_t addr[5];
   field_addr(HUBS[hi].id, addr);
   radio.stopListening();
@@ -166,7 +156,7 @@ static void handle_envelope(const uint8_t* env, size_t e, uint16_t msg) {
   if (ctr <= prefs.getULong64(k, 0)) return Serial.println("replayed/old counter, dropped"), void();
   long n = relay::open(HUBS[hi].key, env, e, pt);
   if (n < 0) return Serial.println("bad tag (tampered or wrong key), dropped"), void();
-  prefs.putULong64(k, ctr);  // accept each counter once
+  prefs.putULong64(k, ctr);
 
   uint8_t ack[relay::ACK_LEN];
   last_was_final = false;
@@ -186,12 +176,14 @@ void setup() {
   Serial.begin(115200);
   prefs.begin("relay");
   gw_boot = prefs.getUInt("gboot", 0) + 1;
-  prefs.putUInt("gboot", gw_boot);  // persisted before first use, so receipt counters never repeat
+  // Saved before first use so receipt counters never repeat.
+  prefs.putUInt("gboot", gw_boot);
   if (!LittleFS.begin(true)) Serial.println("LittleFS failed");
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.begin(GW_WIFI_SSID, GW_WIFI_PASS);
-  configTime(0, 0, "pool.ntp.org");  // TLS cert validity check needs real time
+  // TLS certificate checks need the real time.
+  configTime(0, 0, "pool.ntp.org");
 
   if (!radio_begin(radio)) Serial.println("nRF24 not found: check wiring/power");
   radio.openReadingPipe(1, (const uint8_t*)RF_GATEWAY_ADDR);

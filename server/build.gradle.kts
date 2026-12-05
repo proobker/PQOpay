@@ -36,7 +36,6 @@ tasks.test {
     useJUnitPlatform()
 }
 
-// Server on an embedded PostgreSQL that keeps its data in server/data/pg.
 tasks.register<JavaExec>("runDev") {
     group = "application"
     description = "Runs the server against a local embedded PostgreSQL"
@@ -46,7 +45,6 @@ tasks.register<JavaExec>("runDev") {
     environment("PQO_DEV_PAYMENTS", "1")
 }
 
-// End-to-end check against a running server: ./gradlew :server:smoke -PserverUrl=https://...
 tasks.register<JavaExec>("smoke") {
     group = "verification"
     description = "Runs register, load, offline transfer, sync, double spend and refresh against a live server"

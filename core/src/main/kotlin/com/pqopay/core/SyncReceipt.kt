@@ -4,17 +4,6 @@ import com.pqopay.core.crypto.MlDsa
 import com.pqopay.core.crypto.Sha3
 import com.pqopay.core.crypto.SigningKey
 
-/**
- * The server's signed answer to one sync packet, for phones that handed the packet to a
- * relay and never talk to the server themselves. Relays carry it back unchanged; the
- * phone checks the issuer's signature, so a relay can't claim delivery that didn't happen.
- *
- * Identifies the packet by [packetHash], SHA3-256 of the sealed bytes exactly as sent.
- * Relays find the hash at a fixed offset ([HASH_OFFSET]) without parsing anything else.
- *
- * Layout: version(1) tag(13) packetHash(32) account(32) at(8) accepted(2) known(2)
- * rejected(2) n(2) n x bondId(16) signature(2420)
- */
 class SyncReceipt(
     val packetHash: Bytes,
     val account: Bytes,
@@ -37,7 +26,6 @@ class SyncReceipt(
         private const val VERSION = 1
         private val TAG = "PQO-RECEIPT-1".toByteArray()
         const val HASH_SIZE = 32
-        /** Where [packetHash] starts in [encode]'s output. */
         val HASH_OFFSET = 1 + TAG.size
         private const val MAX_IDS = SyncBatch.MAX_CHAINS
 

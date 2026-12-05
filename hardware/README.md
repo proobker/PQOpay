@@ -1,4 +1,4 @@
-# PQ Relay — long-range offline transaction relay
+# PQ Relay: long-range offline transaction relay
 
 ```
  [Phone app, offline]                 no signal zone                       signal zone

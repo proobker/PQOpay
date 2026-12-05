@@ -1,15 +1,10 @@
 package com.pqopay.app.ui
 
-/** "Rs" for rupees; other currencies show their ISO code. */
 fun currencyLabel(code: String) = when (code) {
     "NPR" -> "Rs"
     else -> code
 }
 
-/**
- * Whole units with separators. Rupee amounts use the lakh/crore grouping people in Nepal
- * read naturally (12,34,567); everything else uses groups of three.
- */
 fun groupWhole(units: Long, code: String): String {
     if (code != "NPR") return "%,d".format(units)
     val s = units.toString()

@@ -2,13 +2,6 @@ package com.pqopay.core
 
 import java.util.Base64
 
-/**
- * Splits a payload into numbered frames and puts it back together. Used for the animated
- * QR between phones; any link to a relay that has a small packet size can reuse it (see
- * docs/relay-protocol.md).
- *
- * Frame: magic(1) transferId(4) index(2) total(2) data(...)
- */
 object Chunks {
     const val MAGIC = 0x51
     const val HEADER_SIZE = 9
@@ -19,7 +12,6 @@ object Chunks {
         require(maxData > 0) { "frame size too small" }
         val total = maxOf(1, (payload.size + maxData - 1) / maxData)
         require(total <= MAX_FRAMES) { "payload too large" }
-        // Same-sized frames give same-sized QR codes, so no one frame is harder to read.
         val dataSize = maxOf(1, (payload.size + total - 1) / total)
         return List(total) { i ->
             val from = i * dataSize
@@ -46,10 +38,6 @@ object Chunks {
         return Frame(id, index, total, r.raw(r.remaining))
     }
 
-    /**
-     * Collects frames in any order, ignoring repeats. A frame from a different transfer
-     * starts over, which is what you want when someone switches to a new QR mid-scan.
-     */
     class Assembler {
         private var transferId = -1L
         private var parts: Array<ByteArray?> = emptyArray()
@@ -59,7 +47,6 @@ object Chunks {
         val total: Int get() = parts.size
         val isComplete: Boolean get() = total > 0 && received == total
 
-        /** Returns true if the frame was new. */
         fun add(frame: ByteArray): Boolean {
             val f = parse(frame)
             if (f.transferId != transferId || f.total != parts.size) {
@@ -82,14 +69,9 @@ object Chunks {
     }
 }
 
-/** Text wrapping for QR codes, since base64 survives every scanner and keyboard wedge. */
 object QrFrames {
     const val PREFIX = "PQF1:"
 
-    /**
-     * 700 bytes per frame keeps the QR at around version 20 with medium error
-     * correction, which mid-range phone cameras pick up reliably at arm's length.
-     */
     const val DEFAULT_FRAME_BYTES = 700
 
     private val enc = Base64.getUrlEncoder().withoutPadding()

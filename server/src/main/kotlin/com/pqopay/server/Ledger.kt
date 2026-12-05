@@ -12,7 +12,6 @@ import com.pqopay.core.crypto.SigningKey
 
 class Account(val id: Bytes, val publicKey: ByteArray, val kemPublicKey: ByteArray, val frozen: Boolean = false)
 
-/** Someone signed the same bond over to two different people. */
 data class DoubleSpend(val cheater: Bytes, val bondId: Bytes, val hopIndex: Int, val detectedAt: Long)
 
 sealed interface IngestResult {
@@ -24,15 +23,7 @@ sealed interface IngestResult {
 
 class DuplicatePaymentException : PaymentFailedException("payment already used")
 
-/**
- * The issuer's view of every bond. The rules live here; [LedgerStore] only stores rows,
- * and every method runs as one store transaction.
- *
- * Policy on double spends: whichever chain reaches us first is the real one. The other
- * recipient is owed the value, and the account that signed both handovers is frozen so
- * it can be recovered from the cheater (accounts are tied to real money, so there is
- * someone to recover it from).
- */
+// Double spends: the first chain to arrive wins; the account that signed both is frozen.
 class Ledger(
     private val issuer: SigningKey,
     val currency: String,
@@ -43,7 +34,6 @@ class Ledger(
 
     fun signTransportKey(transportPublicKey: ByteArray) = TransportKey.sign(issuer, transportPublicKey)
 
-    /** The issuer-signed answer to one sync packet, for relays to carry back to the phone. */
     fun signReceipt(packet: ByteArray, account: Bytes, accepted: Int, known: Int, rejected: Int, doubleSpends: List<Bytes>) =
         SyncReceipt.sign(issuer, packet, account, clock(), accepted, known, rejected, doubleSpends)
 
@@ -58,10 +48,6 @@ class Ledger(
 
     fun doubleSpends(): List<DoubleSpend> = store.tx { doubleSpends() }
 
-    /**
-     * Records money collected under [paymentRef] and mints bonds for it. A payment
-     * reference can only ever be used once.
-     */
     fun load(accountId: Bytes, amount: Long, paymentRef: String): List<BondChain> = store.tx {
         val account = account(accountId) ?: error("unknown account")
         check(!account.frozen) { "account is frozen" }
@@ -83,8 +69,6 @@ class Ledger(
 
             if (chain.hops.size <= known.hops.size) return@tx IngestResult.AlreadyKnown
 
-            // The chain extends what we have. If the bond was already cashed in by its owner
-            // at that point, then the owner also spent it offline.
             if (record.retired) return@tx conflict(chain, known.hops.size)
 
             updateChain(chain)
@@ -94,10 +78,6 @@ class Ledger(
 
     class Refreshed(val retired: List<Bytes>, val fresh: List<BondChain>)
 
-    /**
-     * Cashes in every live bond the account holds (including expired ones and ones at the
-     * hop limit) and mints fresh bonds for the same total.
-     */
     fun refresh(accountId: Bytes): Refreshed = store.tx {
         val account = account(accountId) ?: error("unknown account")
         check(!account.frozen) { "account is frozen" }

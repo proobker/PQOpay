@@ -20,13 +20,6 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-/**
- * Decryption key for [SealedBox]: ML-KEM-768 (FIPS 203) alongside X25519. A message stays
- * secret unless both are broken, so we are covered if ML-KEM turns out to have a flaw and
- * if a quantum computer breaks X25519.
- *
- * Stored as a 96 byte seed: the 64 byte ML-KEM seed (d || z) then the X25519 private key.
- */
 class KemKey(seed: ByteArray) {
     private val seed = seed.copyOf()
     internal val mlkem: MLKEMPrivateKeyParameters
@@ -38,7 +31,6 @@ class KemKey(seed: ByteArray) {
         x25519 = X25519PrivateKeyParameters(seed, 64)
     }
 
-    /** ML-KEM public key (1184 bytes) followed by the X25519 public key (32 bytes). */
     val publicKey: ByteArray get() = mlkem.publicKey + x25519.generatePublicKey().encoded
 
     fun seedBytes(): ByteArray = seed.copyOf()
@@ -62,15 +54,6 @@ class KemKey(seed: ByteArray) {
 
 class DecryptionException(message: String) : Exception(message)
 
-/**
- * Anonymous public-key encryption, in the spirit of HPKE's base mode:
- *
- *   version(1) | ephemeral X25519 key(32) | ML-KEM ciphertext(1088) | AES-256-GCM ciphertext + tag
- *
- * The AES key and nonce come from SHA3-512 over both shared secrets and everything public in
- * the header. Every message uses a fresh key, so the derived nonce never repeats. [context]
- * is bound in as associated data, so a box sealed for one purpose can't be opened as another.
- */
 object SealedBox {
     private const val VERSION = 1
     private const val X_SIZE = 32
@@ -117,8 +100,8 @@ object SealedBox {
             throw DecryptionException("truncated box")
         } catch (e: GeneralSecurityException) {
             throw DecryptionException("box does not open with this key")
+        // X25519Agreement throws this for low-order points.
         } catch (e: IllegalStateException) {
-            // X25519Agreement throws this for low-order points.
             throw DecryptionException("bad ephemeral key")
         }
     }

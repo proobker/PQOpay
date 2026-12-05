@@ -1,13 +1,10 @@
-# Shared adb helpers for driving pqopay on real phones. Source it; needs adb and python.
-# Buttons are found by their text through uiautomator, so any screen size works.
+# adb helpers for driving pqopay on real phones. Source it; needs adb and python.
 
 export MSYS_NO_PATHCONV=1
 PKG=${PKG:-com.pqopay.app}
 PIN=${PIN:-1234}
 
-# For each text in argv (a trailing * matches a prefix) prints "input tap x y;" for the
-# last node with that text on screen (the button, when a title shares the word). Exits 1
-# naming the first text it can't find.
+# Prints "input tap x y;" for the last node matching each text (trailing * = prefix).
 FIND_PY='
 import re, sys, html
 nodes = [(html.unescape(m.group(1)), tuple(map(int, m.groups()[1:])))
@@ -27,12 +24,10 @@ print(" | ".join(html.unescape(t) for t in re.findall(r"text=\"([^\"]+)\"", sys.
 '
 
 say()  { printf '\n\033[1m>> %s\033[0m\n' "$*"; }
-# One round trip: dump the screen and print it.
 ui()   { adb -s "$1" shell "uiautomator dump --compressed /sdcard/pqo-ui.xml >/dev/null 2>&1; cat /sdcard/pqo-ui.xml" 2>/dev/null || true; }
 texts(){ ui "$1" | python -c "$TEXTS_PY" | tr -d '\r'; }
 
-# tap <device> <text>...: reads the screen once, then sends every tap in one adb call,
-# so typing a PIN or an amount takes one dump instead of one per key.
+# tap <device> <text>...: one screen dump, then every tap in one adb call.
 tap() {
     local dev=$1; shift
     local cmds missing
@@ -43,10 +38,9 @@ tap() {
     adb -s "$dev" shell "$cmds"
 }
 
-# Splits "1234" into separate key labels for tap.
 keys() { local s=$1 i; for ((i = 0; i < ${#s}; i++)); do printf '%s\n' "${s:i:1}"; done; }
 
-# wait_for <device> <seconds> <text> [<text>...]: echoes the first text that shows up.
+# wait_for <device> <seconds> <text>...: echoes the first text that shows up.
 wait_for() {
     local dev=$1 secs=$2; shift 2
     local end=$((SECONDS + secs)) xml t
@@ -63,7 +57,6 @@ wait_for() {
 # Some phones (Xiaomi without "USB debugging (Security settings)") refuse adb taps.
 can_tap() { ! adb -s "$1" shell input keyevent 0 2>&1 | grep -q INJECT_EVENTS; }
 
-# Opens pqopay on its home screen, unlocking with $PIN. Exits (the subshell) on failure.
 open_home() {
     local dev=$1
     adb -s "$dev" shell input keyevent KEYCODE_WAKEUP 2>/dev/null
@@ -72,7 +65,6 @@ open_home() {
     fi
     adb -s "$dev" shell am force-stop $PKG
     adb -s "$dev" shell am start -n $PKG/.MainActivity >/dev/null
-    # pqopay's own PIN prompt, not the phone's lock screen (some greet with "Namaste" too)
     case $(wait_for "$dev" 20 "Enter your PIN*" "Money that works*" "BALANCE") in
         "Enter your PIN*")
             mapfile -t pin < <(keys "$PIN"); tap "$dev" "${pin[@]}"

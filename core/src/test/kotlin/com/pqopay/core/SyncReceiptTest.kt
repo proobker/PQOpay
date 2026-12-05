@@ -27,7 +27,7 @@ class SyncReceiptTest {
     @Test
     fun `an edited receipt or another key fails`() {
         val bytes = receipt.encode()
-        val offset = SyncReceipt.HASH_OFFSET + 64 + 8 + 1   // low byte of `accepted`
+        val offset = SyncReceipt.HASH_OFFSET + 64 + 8 + 1
         bytes[offset] = (bytes[offset] + 1).toByte()
         assertFalse(SyncReceipt.decode(bytes).verify(issuer.publicKey))
         assertFalse(receipt.verify(MlDsa.generate().publicKey))

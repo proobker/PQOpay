@@ -2,10 +2,10 @@
 
 #include <string.h>
 
-#include "psa/crypto.h"  // mbedtls 4 (Arduino-ESP32 4.x) only exposes AES-GCM through PSA
+// mbedtls 4 (Arduino-ESP32 4.x) only exposes AES-GCM through PSA.
+#include "psa/crypto.h"
 
 namespace relay {
-
 static void put_be(uint8_t* p, uint64_t v, int n) {
   for (int i = n - 1; i >= 0; i--, v >>= 8) p[i] = (uint8_t)v;
 }
@@ -21,8 +21,6 @@ static void make_nonce(uint8_t nonce[12], uint16_t hub, uint8_t dir, uint64_t ct
   put_be(nonce + 4, ctr, 8);
 }
 
-// One AES-256-GCM op. encrypt: n bytes of in -> out = ciphertext || tag (n + 16).
-// decrypt: in = ciphertext || tag (n + 16) -> out = n bytes, fails if tag is wrong. Returns 0 = ok.
 static int gcm(bool encrypt, const uint8_t key[32], const uint8_t nonce[12], const uint8_t* aad, size_t aad_len,
                const uint8_t* in, size_t n, uint8_t* out) {
   if (psa_crypto_init() != PSA_SUCCESS) return -1;
@@ -33,7 +31,8 @@ static int gcm(bool encrypt, const uint8_t key[32], const uint8_t nonce[12], con
   psa_set_key_algorithm(&attr, PSA_ALG_GCM);
   psa_key_id_t id;
   if (psa_import_key(&attr, key, 32, &id) != PSA_SUCCESS) return -1;
-  uint8_t dummy[1] = {0};  // PSA rejects null/zero-size buffers in the tag-only (ack) case
+  // PSA rejects zero-size buffers in the tag-only (ack) case.
+  uint8_t dummy[1] = {0};
   size_t len;
   psa_status_t st =
       encrypt ? psa_aead_encrypt(id, PSA_ALG_GCM, nonce, 12, aad, aad_len, n ? in : dummy, n, out, n + TAG_LEN, &len)
@@ -90,15 +89,15 @@ size_t Reassembler::push(const uint8_t* f, size_t n) {
   uint8_t idx = f[3], cnt = f[4];
   size_t chunk = n - DATA_HDR;
   if (cnt == 0 || idx >= cnt) return 0;
-  if (idx + 1 < cnt && chunk != DATA_CHUNK) return 0;  // only the last fragment may be short
-  if (m != msg || cnt != count) {                       // new message: drop any partial one
+  if (idx + 1 < cnt && chunk != DATA_CHUNK) return 0;
+  if (m != msg || cnt != count) {
     msg = m;
     count = cnt;
     got = 0;
     len = 0;
     memset(seen, 0, sizeof seen);
   }
-  if (seen[idx / 8] & (1 << (idx % 8))) return 0;       // duplicate (lost radio ack -> resend)
+  if (seen[idx / 8] & (1 << (idx % 8))) return 0;
   seen[idx / 8] |= 1 << (idx % 8);
   memcpy(buf + idx * DATA_CHUNK, f + DATA_HDR, chunk);
   if (idx + 1 == cnt) len = idx * DATA_CHUNK + chunk;
@@ -129,4 +128,4 @@ int check_ack(const uint8_t key[32], uint16_t hub, uint64_t ctr, uint16_t msg, c
   return f[3];
 }
 
-}  // namespace relay
+}

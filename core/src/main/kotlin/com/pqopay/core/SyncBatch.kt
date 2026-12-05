@@ -4,11 +4,6 @@ import com.pqopay.core.crypto.MlDsa
 import com.pqopay.core.crypto.Sha3
 import com.pqopay.core.crypto.SigningKey
 
-/**
- * Everything a wallet has sent or received since it last talked to the server, signed by
- * the account key. Relays forward these as opaque bytes; the signature is what lets the
- * server trust a batch that arrived via a stranger's ESP32.
- */
 class SyncBatch(
     val accountKey: ByteArray,
     val createdAt: Long,

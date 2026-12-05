@@ -135,10 +135,6 @@ fun UnlockScreen(auth: SampleAuth, onUnlocked: () -> Unit) {
     }
 }
 
-/**
- * Four dots and a keypad. [onComplete] gets the PIN once four digits are in and returns
- * an error to show (the dots clear), or null if the screen is moving on.
- */
 @Composable
 private fun PinPad(
     showMark: Boolean = false,
@@ -152,7 +148,7 @@ private fun PinPad(
 
     LaunchedEffect(pin) {
         if (pin.length == SampleAuth.PIN_LENGTH) {
-            delay(120) // let the last dot fill before moving on
+            delay(120)
             val e = onComplete(pin)
             if (e != null) {
                 error = e

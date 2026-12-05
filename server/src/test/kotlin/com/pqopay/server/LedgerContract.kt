@@ -13,11 +13,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Ledger rules, run against every [LedgerStore] implementation. */
 abstract class LedgerContract {
     abstract fun store(): LedgerStore
 
-    /** Called before each test, ahead of any setup that writes to the store. */
     open fun clearStore() {}
 
     private var now = 1_800_000_000L
@@ -161,7 +159,6 @@ abstract class LedgerContract {
         assertTrue(frozen(frozenAcct.id))
 
         assertThrows<IllegalStateException> { ledger.load(frozenAcct.id, 900, "after-freeze") }
-        // The reference wasn't consumed by the failed attempt.
         ledger.load(alice.id, 900, "after-freeze")
     }
 }

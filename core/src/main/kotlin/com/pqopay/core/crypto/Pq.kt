@@ -11,14 +11,6 @@ import org.bouncycastle.pqc.crypto.mldsa.MLDSAPublicKeyParameters
 import org.bouncycastle.pqc.crypto.mldsa.MLDSASigner
 import java.security.SecureRandom
 
-/**
- * ML-DSA-44 (FIPS 204). We use the smallest parameter set everywhere because every
- * signature ends up inside a QR code; 44 is NIST category 2, which is still beyond
- * reach of known quantum attacks.
- *
- * Uses the BouncyCastle lightweight API directly rather than the JCA provider, which
- * avoids fighting with the stripped-down BC provider Android ships.
- */
 object MlDsa {
     const val PUBLIC_KEY_SIZE = 1312
     const val SEED_SIZE = 32
@@ -43,11 +35,7 @@ object MlDsa {
     }
 }
 
-/**
- * Keys are stored as the 32-byte FIPS 204 seed and expanded on load. Besides being small,
- * this sidesteps a BouncyCastle 1.79 bug where a key rebuilt from its full 2560-byte
- * encoding produces signatures that don't verify.
- */
+// Kept as the 32-byte seed: BouncyCastle 1.79 signs wrongly with a key rebuilt from its full encoding.
 class SigningKey(seed: ByteArray) {
     private val seed = seed.copyOf()
     private val priv = MLDSAPrivateKeyParameters(MlDsa.params, this.seed)
@@ -58,7 +46,6 @@ class SigningKey(seed: ByteArray) {
 
     val publicKey: ByteArray get() = priv.publicKey
 
-    /** Accounts and bond owners are identified by the hash of their public key. */
     val id: Bytes by lazy { Sha3.hash(priv.publicKey) }
 
     fun sign(message: ByteArray): ByteArray {
