@@ -43,7 +43,9 @@ def boot_log(port, seconds=6.0):
         out, end = b"", time.time() + seconds
         while time.time() < end:
             out += s.read(4096)
-    return out.decode("utf-8", "replace")
+    # The ROM prints a few bytes at the wrong baud rate first; keep only readable text.
+    text = out.decode("utf-8", "replace")
+    return "".join(c for c in text if c.isprintable() or c == "\n")
 
 def identify(ports):
     roles = {}
