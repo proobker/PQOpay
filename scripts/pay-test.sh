@@ -15,19 +15,21 @@ PIN=${PIN:-1234}
 AMOUNT=${1:-1000}
 PKG=com.pqopay.app
 
-# Prints "x y" for the node whose text is $1 (a trailing * matches a prefix).
-# Takes the last match on screen, which is the button when a title has the same word.
+# For each text in argv (a trailing * matches a prefix) prints "input tap x y;" for the
+# last node with that text on screen (the button, when a title shares the word). Exits 1
+# naming the first text it can't find.
 FIND_PY='
 import re, sys, html
-want = sys.argv[1]
-hits = []
-for m in re.finditer(r"<node [^>]*?text=\"([^\"]*)\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read()):
-    t = html.unescape(m.group(1))
-    if t == want or (want.endswith("*") and t.startswith(want[:-1])):
-        x1, y1, x2, y2 = map(int, m.groups()[1:])
-        hits.append(((x1 + x2) // 2, (y1 + y2) // 2))
-if hits:
-    print(*hits[-1])
+nodes = [(html.unescape(m.group(1)), tuple(map(int, m.groups()[1:])))
+         for m in re.finditer(r"<node [^>]*?text=\"([^\"]*)\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", sys.stdin.read())]
+out = []
+for want in sys.argv[1:]:
+    hits = [b for t, b in nodes if t == want or (want.endswith("*") and t.startswith(want[:-1]))]
+    if not hits:
+        print(want, file=sys.stderr); sys.exit(1)
+    x1, y1, x2, y2 = hits[-1]
+    out.append(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2};")
+print(" ".join(out))
 '
 TEXTS_PY='
 import re, sys, html
@@ -35,17 +37,22 @@ print(" | ".join(html.unescape(t) for t in re.findall(r"text=\"([^\"]+)\"", sys.
 '
 
 say()  { printf '\n\033[1m>> %s\033[0m\n' "$*"; }
-ui()   { adb -s "$1" shell uiautomator dump /sdcard/pqo-ui.xml >/dev/null 2>&1 || true; adb -s "$1" shell cat /sdcard/pqo-ui.xml 2>/dev/null || true; }
-find() { ui "$1" | python -c "$FIND_PY" "$2"; }
+# One round trip: dump the screen and print it.
+ui()   { adb -s "$1" shell "uiautomator dump --compressed /sdcard/pqo-ui.xml >/dev/null 2>&1; cat /sdcard/pqo-ui.xml" 2>/dev/null || true; }
 texts(){ ui "$1" | python -c "$TEXTS_PY"; }
-has()  { [ -n "$(find "$1" "$2")" ]; }
 
+# tap <device> <text>...: reads the screen once, then sends every tap in one adb call,
+# so typing a PIN or an amount takes one dump instead of one per key.
 tap() {
-    local xy; xy=$(find "$1" "$2")
-    [ -n "$xy" ] || { echo "   can't find \"$2\" on $1"; texts "$1"; exit 1; }
-    adb -s "$1" shell input tap $xy
-    sleep 0.4
+    local dev=$1; shift
+    local cmds
+    cmds=$(ui "$dev" | python -c "$FIND_PY" "$@" 2>/tmp/pqo-missing) || {
+        echo "   can't find \"$(cat /tmp/pqo-missing)\" on $dev"; texts "$dev"; exit 1; }
+    adb -s "$dev" shell "$cmds"
 }
+
+# Splits "1234" into separate key labels for tap.
+keys() { local s=$1 i; for ((i = 0; i < ${#s}; i++)); do printf '%s\n' "${s:i:1}"; done; }
 
 # wait_for <device> <seconds> <text> [<text>...]: echoes the first text that shows up.
 wait_for() {
@@ -54,9 +61,9 @@ wait_for() {
     while [ $SECONDS -lt $end ]; do
         xml=$(ui "$dev")
         for t in "$@"; do
-            if [ -n "$(python -c "$FIND_PY" "$t" <<<"$xml")" ]; then echo "$t"; return 0; fi
+            if python -c "$FIND_PY" "$t" <<<"$xml" >/dev/null 2>&1; then echo "$t"; return 0; fi
         done
-        sleep 1
+        sleep 0.2
     done
     return 1
 }
@@ -71,7 +78,7 @@ open_home() {
     adb -s "$dev" shell am start -n $PKG/.MainActivity >/dev/null
     case $(wait_for "$dev" 20 "Namaste*" "Money that works*" "BALANCE") in
         "Namaste*")
-            for ((i = 0; i < ${#PIN}; i++)); do tap "$dev" "${PIN:i:1}"; done
+            mapfile -t pin < <(keys "$PIN"); tap "$dev" "${pin[@]}"
             wait_for "$dev" 10 "BALANCE" >/dev/null || { echo "   PIN refused on $dev"; exit 1; } ;;
         "Money that works*") echo "   $dev hasn't signed up yet: do that in the app first"; exit 1 ;;
         "BALANCE") ;;
@@ -82,16 +89,16 @@ open_home() {
 balance() { texts "$1" | grep -o 'BALANCE | Rs | [^|]*|[^|]*' | sed 's/BALANCE | //; s/ | //g'; }
 
 say "Opening pqopay on both phones"
-open_home "$PAYER"
-open_home "$RECEIVER"
+open_home "$PAYER" & p1=$!
+open_home "$RECEIVER" & p2=$!
+wait $p1 && wait $p2 || exit 1
 echo "   payer    $PAYER: $(balance "$PAYER")"
 echo "   receiver $RECEIVER: $(balance "$RECEIVER")"
 
 say "Receiver asks for Rs $AMOUNT"
 tap "$RECEIVER" "Receive"
 wait_for "$RECEIVER" 10 "Show code" >/dev/null
-for ((i = 0; i < ${#AMOUNT}; i++)); do tap "$RECEIVER" "${AMOUNT:i:1}"; done
-tap "$RECEIVER" "Show code"
+mapfile -t digits < <(keys "$AMOUNT"); tap "$RECEIVER" "${digits[@]}" "Show code"
 wait_for "$RECEIVER" 10 "Step 1 of 2*" >/dev/null
 
 tap "$PAYER" "Pay"
