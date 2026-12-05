@@ -35,7 +35,10 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            if (!wallet.isSetUp) run("Setting up") { wallet.setUp() }
+            if (!wallet.isSetUp) run("Setting up") {
+                wallet.setUp()
+                _ui.update { it.copy(message = null) }
+            }
             refreshUi()
         }
     }
