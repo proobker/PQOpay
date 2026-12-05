@@ -5,6 +5,7 @@ import com.pqopay.core.BondChain
 import com.pqopay.core.Bytes
 import com.pqopay.core.Denominations
 import com.pqopay.core.InvalidBondException
+import com.pqopay.core.SyncReceipt
 import com.pqopay.core.TransportKey
 import com.pqopay.core.crypto.Sha3
 import com.pqopay.core.crypto.SigningKey
@@ -41,6 +42,10 @@ class Ledger(
     val issuerPublicKey: ByteArray get() = issuer.publicKey
 
     fun signTransportKey(transportPublicKey: ByteArray) = TransportKey.sign(issuer, transportPublicKey)
+
+    /** The issuer-signed answer to one sync packet, for relays to carry back to the phone. */
+    fun signReceipt(packet: ByteArray, account: Bytes, accepted: Int, known: Int, rejected: Int, doubleSpends: List<Bytes>) =
+        SyncReceipt.sign(issuer, packet, account, clock(), accepted, known, rejected, doubleSpends)
 
     fun register(publicKey: ByteArray, kemPublicKey: ByteArray): Account = store.tx {
         val id = Sha3.hash(publicKey)

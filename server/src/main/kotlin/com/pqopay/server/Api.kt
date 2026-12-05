@@ -136,8 +136,16 @@ fun Application.pqoPayApi(ledger: Ledger, transport: KemKey, gateway: PaymentGat
         // A sealed SyncBatch. Phones post here directly and relays post here on their
         // behalf; the batch signature inside is what authenticates it either way.
         post("/v1/sync") {
-            val (batch, account) = call.receiveBatch(ledger, transport, Sealed.SYNC_REQUEST)
+            val packet = call.receive<ByteArray>()
+            val (batch, account) = openBatch(ledger, transport, packet, Sealed.SYNC_REQUEST)
             val result = ingestAll(ledger, batch)
+            // For relayed packets: the gateway copies this header back to the hub, and the
+            // phone checks the issuer signature before trusting it.
+            val receipt = ledger.signReceipt(
+                packet, account.id, result.accepted, result.alreadyKnown, result.rejected.size,
+                result.doubleSpends.map(Bytes::fromHex),
+            )
+            call.response.headers.append(RECEIPT_HEADER, b64url.encodeToString(receipt.encode()))
             syncLog.info(
                 "sync {} via {}: {} bond(s), {} new, {} known, {} rejected, {} double spent (signed {}s ago)",
                 account.id.toHex().take(8), call.request.headers["User-Agent"]?.take(40) ?: "?",
@@ -160,6 +168,10 @@ fun Application.pqoPayApi(ledger: Ledger, transport: KemKey, gateway: PaymentGat
         }
     }
 }
+
+/** Response header on /v1/sync carrying the [com.pqopay.core.SyncReceipt], base64url without padding. */
+const val RECEIPT_HEADER = "Pqo-Receipt"
+private val b64url = java.util.Base64.getUrlEncoder().withoutPadding()
 
 private val syncLog = org.slf4j.LoggerFactory.getLogger("pqopay.sync")
 
@@ -189,8 +201,11 @@ private suspend inline fun <reified T> RoutingCall.respondSealed(account: Accoun
     respondBytes(SealedBox.seal(account.kemPublicKey, plain, Sealed.RESPONSE), sealedType)
 }
 
-private suspend fun RoutingCall.receiveBatch(ledger: Ledger, transport: KemKey, context: String): Pair<SyncBatch, Account> {
-    val batch = SyncBatch.decode(transport.open(receive<ByteArray>(), context))
+private suspend fun RoutingCall.receiveBatch(ledger: Ledger, transport: KemKey, context: String) =
+    openBatch(ledger, transport, receive<ByteArray>(), context)
+
+private fun openBatch(ledger: Ledger, transport: KemKey, sealed: ByteArray, context: String): Pair<SyncBatch, Account> {
+    val batch = SyncBatch.decode(transport.open(sealed, context))
     if (!batch.verifySignature()) throw ApiException(HttpStatusCode.Unauthorized, "bad batch signature")
     val account = ledger.account(batch.account) ?: throw ApiException(HttpStatusCode.Unauthorized, "unknown account")
     return batch to account

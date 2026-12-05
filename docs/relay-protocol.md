@@ -23,7 +23,8 @@ Content-Type: application/x-pqo-sealed
 ```
 
 - `200`: done; the relay can delete the packet. The response body is sealed to the
-  phone's key and is of no use to the relay.
+  phone's key and is of no use to the relay. The `Pqo-Receipt` header is the server's
+  signed receipt, which relays can carry back to the phone (see `relay-receipts.md`).
 - `400` / `401`: the packet is malformed, doesn't decrypt, or isn't signed by a known
   account. Delete it, because retrying won't help.
 - Anything else, or no connection: keep the packet and retry later.

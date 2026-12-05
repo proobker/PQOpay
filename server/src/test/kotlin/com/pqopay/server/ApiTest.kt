@@ -5,6 +5,7 @@ import com.pqopay.core.BondChain
 import com.pqopay.core.RequestAuth
 import com.pqopay.core.Sealed
 import com.pqopay.core.SyncBatch
+import com.pqopay.core.SyncReceipt
 import com.pqopay.core.TransportKey
 import com.pqopay.core.crypto.KemKey
 import com.pqopay.core.crypto.MlDsa
@@ -82,6 +83,19 @@ class ApiTest {
         val result = Json.decodeFromString<SyncResponse>(bob.kem.open(synced.bodyAsBytes(), Sealed.RESPONSE).decodeToString())
         assertEquals(paid.size, result.accepted)
         assertEquals(2500, ledger.heldBy(bob.sign.id).sumOf { it.amount })
+
+        // The signed receipt a relay carries back: tied to these exact bytes and to bob.
+        val receipt = SyncReceipt.decode(Base64.getUrlDecoder().decode(synced.headers[RECEIPT_HEADER]!!))
+        assertTrue(receipt.verify(issuer.publicKey))
+        assertEquals(SyncReceipt.packetHash(batch), receipt.packetHash)
+        assertEquals(bob.sign.id, receipt.account)
+        assertEquals(paid.size, receipt.accepted)
+
+        // Sending the same packet again (a relay retrying) is harmless and still answered.
+        val again = client.post("/v1/sync") { setBody(batch) }
+        val second = SyncReceipt.decode(Base64.getUrlDecoder().decode(again.headers[RECEIPT_HEADER]!!))
+        assertEquals(0, second.accepted)
+        assertEquals(paid.size, second.alreadyKnown)
     }
 
     @Test
