@@ -3,6 +3,9 @@
 // make to the PQOpay server: POST /v1/sync, Content-Type application/x-pqo-sealed, body =
 // PqoPay.relayPacket(). The hub stores the packet in flash, sends it over nRF24 to the gateway in
 // segments, and deletes it only after the gateway's authenticated ack says the server is done with it.
+// The gateway then passes on the server's signed receipt; the hub keeps the last few and serves them at
+// GET /v1/receipt/<packet hash>, so the phone can confirm delivery without internet (PQOpay
+// docs/relay-receipts.md). The hub never needs to trust a receipt: the phone checks its signature.
 #include <Arduino.h>
 #include <LittleFS.h>
 #include <Preferences.h>
@@ -23,11 +26,17 @@ static uint32_t boot_no, seq;  // counter = boot_no<<32 | seq, strictly increasi
 static uint8_t txbuf[relay::TX_MAX], env[relay::ENV_MAX];
 static uint32_t last_try, wait_ms;  // wait_ms = 0 -> send now
 
+static relay::Reassembler down;     // gateway -> field messages (receipts)
+static uint8_t downpt[relay::TX_MAX];
+constexpr int RECEIPTS_KEPT = 32;
+constexpr uint32_t RECEIPT_WAIT_MS = 8000;  // the gateway sends it right after its final ack
+
 // Queue = one file per packet in /q, zero-padded names so the oldest has the smallest name.
-static String oldest(int* count = nullptr) {
+// Receipts live the same way in /r.
+static String oldest(int* count = nullptr, const char* dir = "/q") {
   String best;
   int n = 0;
-  File d = LittleFS.open("/q");
+  File d = LittleFS.open(dir);
   for (File f = d.openNextFile(); f; f = d.openNextFile(), n++) {
     String p = f.path();
     if (best.isEmpty() || p < best) best = p;
@@ -88,8 +97,82 @@ static void handle_status() {
   int count;
   oldest(&count);
   char buf[64];
-  snprintf(buf, sizeof buf, "{\"hub\":%d,\"queued\":%d}", FIELD_HUB_ID, count);
+  snprintf(buf, sizeof buf, "{\"hub\":%d,\"queued\":%d,\"receipts\":true}", FIELD_HUB_ID, count);
   reply(200, buf);
+}
+
+static int hex_val(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+
+// GET /v1/receipt/<64 hex>: the stored receipt for that packet hash (raw bytes), or 404.
+// Registered as the not-found handler, since WebServer has no path parameters here.
+static void handle_other() {
+  static const char PREFIX[] = "/v1/receipt/";
+  String uri = web.uri();
+  if (web.method() != HTTP_GET || !uri.startsWith(PREFIX)) return reply(404, "{\"error\":\"not found\"}");
+  String hex = uri.substring(sizeof PREFIX - 1);
+  uint8_t want[relay::RECEIPT_HASH_LEN];
+  if (hex.length() != 2 * sizeof want) return reply(400, "{\"error\":\"want 64 hex characters\"}");
+  for (size_t i = 0; i < sizeof want; i++) {
+    int hi = hex_val(hex[2 * i]), lo = hex_val(hex[2 * i + 1]);
+    if (hi < 0 || lo < 0) return reply(400, "{\"error\":\"want 64 hex characters\"}");
+    want[i] = (uint8_t)(hi << 4 | lo);
+  }
+  File d = LittleFS.open("/r");
+  for (File f = d.openNextFile(); f; f = d.openNextFile()) {
+    uint8_t h[relay::RECEIPT_HASH_LEN];
+    if (f.size() < relay::RECEIPT_HASH_OFF + sizeof h || !f.seek(relay::RECEIPT_HASH_OFF) ||
+        f.read(h, sizeof h) != sizeof h || memcmp(h, want, sizeof h) != 0)
+      continue;
+    f.seek(0);
+    web.streamFile(f, "application/octet-stream");
+    return;
+  }
+  reply(404, "{\"error\":\"no receipt for that packet yet\"}");
+}
+
+static void store_receipt(const uint8_t* r, size_t n) {
+  if (n < relay::RECEIPT_HASH_OFF + relay::RECEIPT_HASH_LEN) return;
+  uint32_t no = prefs.getUInt("rno", 0) + 1;
+  prefs.putUInt("rno", no);
+  char path[24];
+  snprintf(path, sizeof path, "/r/%010lu", (unsigned long)no);
+  File f = LittleFS.open(path, "w");
+  bool ok = f && f.write(r, n) == n;
+  if (f) f.close();
+  if (!ok) LittleFS.remove(path);
+  int count;
+  for (String old = oldest(&count, "/r"); count > RECEIPTS_KEPT; old = oldest(&count, "/r")) LittleFS.remove(old);
+  Serial.printf("receipt stored (%u B)%s\n", (unsigned)n, ok ? "" : ": flash write failed");
+}
+
+// After the gateway's final ack: listen briefly for the server's receipt for this transfer.
+static void wait_receipt(uint32_t xfer) {
+  down.reset();
+  for (uint32_t t0 = millis(); millis() - t0 < RECEIPT_WAIT_MS;) {
+    web.handleClient();
+    uint8_t fr[relay::FRAME_MAX];
+    uint8_t l = radio_read(radio, fr);
+    if (!l) {
+      delay(1);
+      continue;
+    }
+    size_t e = down.push(fr, l);
+    uint16_t hub;
+    uint64_t ctr;
+    if (!e || !relay::peek(down.buf, e, &hub, &ctr) || hub != FIELD_HUB_ID) continue;
+    long n = relay::open(KEY, down.buf, e, downpt, relay::DIR_DOWN);
+    if (n < (long)relay::RECEIPT_HDR || downpt[0] != relay::MSG_RECEIPT) continue;
+    uint32_t x = (uint32_t)downpt[1] << 24 | (uint32_t)downpt[2] << 16 | (uint32_t)downpt[3] << 8 | downpt[4];
+    if (x != xfer) continue;
+    store_receipt(downpt + relay::RECEIPT_HDR, n - relay::RECEIPT_HDR);
+    return;
+  }
+  Serial.println("no receipt from the gateway (phone confirms at its next online sync)");
 }
 
 // ---- radio ----
@@ -152,6 +235,7 @@ static void send_oldest() {
   if (st == relay::ST_OK || st == relay::ST_REJECTED) {  // server has it, or it can never be accepted (400/401)
     LittleFS.remove(path);
     wait_ms = 0;
+    if (st == relay::ST_OK) wait_receipt(xfer);
   } else {
     backoff();  // gateway out of range / server unreachable: keep it, resend the whole packet later
   }
@@ -166,6 +250,7 @@ void setup() {
 
   if (!LittleFS.begin(true)) Serial.println("LittleFS failed");
   LittleFS.mkdir("/q");
+  LittleFS.mkdir("/r");
 
   if (!radio_begin(radio)) {
     Serial.println("nRF24 not found: check wiring/power");
@@ -184,6 +269,7 @@ void setup() {
 #endif
   web.on("/v1/sync", HTTP_POST, handle_sync, handle_raw);
   web.on("/status", HTTP_GET, handle_status);
+  web.onNotFound(handle_other);  // GET /v1/receipt/<hash>
   web.begin();
   Serial.printf("field hub %d up, AP %s at %s\n", FIELD_HUB_ID, FIELD_AP_SSID, WiFi.softAPIP().toString().c_str());
 }

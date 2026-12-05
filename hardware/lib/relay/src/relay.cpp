@@ -43,12 +43,12 @@ static int gcm(bool encrypt, const uint8_t key[32], const uint8_t nonce[12], con
   return st == PSA_SUCCESS ? 0 : -1;
 }
 
-size_t seal(const uint8_t key[32], uint16_t hub, uint64_t ctr, const uint8_t* pt, size_t n, uint8_t* out) {
-  if (n > TX_MAX) return 0;
+size_t seal(const uint8_t key[32], uint16_t hub, uint64_t ctr, const uint8_t* pt, size_t n, uint8_t* out, uint8_t dir) {
+  if (n > TX_MAX || dir == DIR_ACK) return 0;
   put_be(out, hub, 2);
   put_be(out + 2, ctr, 8);
   uint8_t nonce[12];
-  make_nonce(nonce, hub, 0, ctr);
+  make_nonce(nonce, hub, dir, ctr);
   if (gcm(true, key, nonce, out, ENV_HDR, pt, n, out + ENV_HDR) != 0) return 0;
   return n + ENV_HDR + TAG_LEN;
 }
@@ -60,13 +60,13 @@ bool peek(const uint8_t* env, size_t n, uint16_t* hub, uint64_t* ctr) {
   return true;
 }
 
-long open(const uint8_t key[32], const uint8_t* env, size_t n, uint8_t* pt) {
+long open(const uint8_t key[32], const uint8_t* env, size_t n, uint8_t* pt, uint8_t dir) {
   uint16_t hub;
   uint64_t ctr;
-  if (!peek(env, n, &hub, &ctr)) return -1;
+  if (!peek(env, n, &hub, &ctr) || dir == DIR_ACK) return -1;
   size_t ct_len = n - ENV_HDR - TAG_LEN;
   uint8_t nonce[12];
-  make_nonce(nonce, hub, 0, ctr);
+  make_nonce(nonce, hub, dir, ctr);
   if (gcm(false, key, nonce, env, ENV_HDR, env + ENV_HDR, ct_len, pt) != 0) return -1;
   return (long)ct_len;
 }

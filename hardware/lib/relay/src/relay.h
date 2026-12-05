@@ -50,12 +50,25 @@ inline bool get_seg(const uint8_t* p, size_t n, SegHdr* h) {
 }
 inline uint16_t seg_count(size_t packet_len) { return packet_len ? (packet_len + SEG_DATA - 1) / SEG_DATA : 1; }
 
+// Nonce direction byte. DIR_DATA: field -> gateway segments (field's counters). DIR_ACK: acks (same
+// counter as the segment). DIR_DOWN: gateway -> field messages (gateway's own counters).
+constexpr uint8_t DIR_DATA = 0, DIR_ACK = 1, DIR_DOWN = 2;
+
+// Gateway -> field message, sealed with DIR_DOWN: MSG_RECEIPT | xfer(4) | receipt.
+// The receipt is the server's signed SyncReceipt (PQOpay docs/relay-receipts.md), passed on unchanged;
+// its packet hash sits at RECEIPT_HASH_OFF.
+constexpr uint8_t MSG_RECEIPT = 'R';
+constexpr size_t RECEIPT_HDR = 5;
+constexpr size_t RECEIPT_MAX = TX_MAX - RECEIPT_HDR;
+constexpr size_t RECEIPT_HASH_OFF = 14, RECEIPT_HASH_LEN = 32;
+
 // Encrypts pt into out (needs n + 26 bytes). Returns envelope length, 0 on error.
-size_t seal(const uint8_t key[32], uint16_t hub, uint64_t ctr, const uint8_t* pt, size_t n, uint8_t* out);
+size_t seal(const uint8_t key[32], uint16_t hub, uint64_t ctr, const uint8_t* pt, size_t n, uint8_t* out,
+            uint8_t dir = DIR_DATA);
 // Reads hub id + counter without decrypting (to pick the key / check replay).
 bool peek(const uint8_t* env, size_t n, uint16_t* hub, uint64_t* ctr);
 // Decrypts + authenticates. Returns plaintext length, -1 if tampered / wrong key.
-long open(const uint8_t key[32], const uint8_t* env, size_t n, uint8_t* pt);
+long open(const uint8_t key[32], const uint8_t* env, size_t n, uint8_t* pt, uint8_t dir = DIR_DATA);
 
 size_t frag_count(size_t env_len);
 // Writes fragment idx of env into frame (FRAME_MAX bytes). Returns frame length.
