@@ -125,7 +125,10 @@ def main():
     for role in wanted:
         env = role + a.env_suffix
         say(f"Flashing the {role} ({env}) on {roles[role]}")
-        pio("run", "-e", env, "-t", "upload", "--upload-port", roles[role])
+        # esptool sometimes can't sync right after the port was probed; one retry is enough.
+        if pio("run", "-e", env, "-t", "upload", "--upload-port", roles[role], check=False) != 0:
+            time.sleep(2)
+            pio("run", "-e", env, "-t", "upload", "--upload-port", roles[role])
 
     say("Checking they come up")
     ok = True
