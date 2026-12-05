@@ -13,3 +13,6 @@ server/data/
 
 # local settings and secrets
 .env
+
+#demo material files
+demo/
