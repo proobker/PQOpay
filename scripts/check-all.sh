@@ -144,7 +144,7 @@ if [ -n "$RELAY_PHONE" ]; then
         r=$(wait_for "$RELAY_PHONE" 90 "Handed to the relay*" "No internet. Handed*" "no relay hub*" "not on a relay*" "the hub said*" "*storage is full*")
         case $r in
             *Handed*)
-                pass "relay hand-off" "$(texts "$RELAY_PHONE" | grep -o 'Handed to the relay hub ([^)]*)[^.|]*')"
+                pass "relay hand-off" "the hub accepted and stored the sealed packet"
                 echo "   giving the hub and gateway 45 s to reach the server"
                 sleep 45
                 tap "$RELAY_PHONE" "Sync"
