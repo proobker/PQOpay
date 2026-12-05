@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "quantapay"
 
-include(":core", ":server", ":sdk")
+include(":core", ":server", ":sdk", ":app")
