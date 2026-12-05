@@ -33,6 +33,7 @@ import com.pqopay.app.ui.Note
 import com.pqopay.app.ui.Rule
 import com.pqopay.app.ui.Slab
 import com.pqopay.app.ui.TextLink
+import com.pqopay.app.ui.Wordmark
 import com.pqopay.app.ui.formatMoney
 import com.pqopay.app.ui.shortId
 
@@ -48,7 +49,7 @@ fun HomeScreen(vm: WalletViewModel, onReceive: () -> Unit, onPay: () -> Unit, on
                 .padding(horizontal = 24.dp),
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("pqopay", style = MaterialTheme.typography.titleMedium)
+                Wordmark()
                 Spacer(Modifier.weight(1f))
                 Text(shortId(vm.accountId), style = MaterialTheme.typography.labelSmall, color = Ink.inkSoft)
                 Spacer(Modifier.width(16.dp))

@@ -1,5 +1,6 @@
 package com.pqopay.app.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,13 +21,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pqopay.app.R
 
 /** Currency small at the top left, then whole units, then paisa/cents in a lighter tone. */
 @Composable
@@ -151,3 +154,13 @@ fun Note(text: String, modifier: Modifier = Modifier, warn: Boolean = false) {
 
 /** "3fd6ef43c75c..." -> "3fd6 ef43 c75c" */
 fun shortId(hex: String) = hex.take(12).chunked(4).joinToString(" ")
+
+/** The pqopay mark and name, the mark about 1.2× the height of the text as in the logo kit. */
+@Composable
+fun Wordmark(modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Image(painterResource(R.drawable.ic_pqopay_mark), contentDescription = null, modifier = Modifier.height(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("pqopay", style = MaterialTheme.typography.titleMedium.copy(letterSpacing = (-0.2).sp))
+    }
+}

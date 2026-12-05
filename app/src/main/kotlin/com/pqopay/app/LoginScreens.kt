@@ -1,5 +1,6 @@
 package com.pqopay.app
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,6 +42,7 @@ import com.pqopay.app.ui.Ink
 import com.pqopay.app.ui.Keypad
 import com.pqopay.app.ui.Rule
 import com.pqopay.app.ui.Slab
+import com.pqopay.app.ui.Wordmark
 import kotlinx.coroutines.delay
 
 private sealed interface SignUpStep {
@@ -58,7 +61,7 @@ fun SignUpScreen(auth: SampleAuth, onDone: () -> Unit) {
         SignUpStep.Details -> Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
             Column(Modifier.weight(1f).padding(horizontal = 24.dp)) {
                 Spacer(Modifier.height(56.dp))
-                Text("pqopay", style = MaterialTheme.typography.titleMedium)
+                Wordmark()
                 Spacer(Modifier.height(28.dp))
                 Text("Money that works\nwithout a signal.", style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = null))
                 Spacer(Modifier.height(14.dp))
@@ -116,6 +119,7 @@ fun SignUpScreen(auth: SampleAuth, onDone: () -> Unit) {
 fun UnlockScreen(auth: SampleAuth, onUnlocked: () -> Unit) {
     val first = auth.name.substringBefore(' ').ifBlank { "there" }
     PinPad(
+        showMark = true,
         title = "Namaste, $first",
         subtitle = "Enter your PIN · ${maskPhone(auth.phone)}",
         onBack = null,
@@ -137,6 +141,7 @@ fun UnlockScreen(auth: SampleAuth, onUnlocked: () -> Unit) {
  */
 @Composable
 private fun PinPad(
+    showMark: Boolean = false,
     title: String,
     subtitle: String,
     onBack: (() -> Unit)?,
@@ -163,6 +168,10 @@ private fun PinPad(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.weight(1f))
+            if (showMark) {
+                Image(painterResource(R.drawable.ic_pqopay_mark), contentDescription = "pqopay", modifier = Modifier.height(44.dp))
+                Spacer(Modifier.height(28.dp))
+            }
             Text(title, style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(8.dp))
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Ink.inkSoft)
