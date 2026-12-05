@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pqopay logo kit</title>
+<style>
+/* VOICE: calm and exact, like the app itself
+   IDEA: a printed brand card made from the pqopay app's own palette
+   PICTURE: the q mark large, then the icon at real launcher sizes
+   COLOUR and TYPE: app tokens (paper, ink, green; rust for warnings only), Roboto 500 like the app
+   LAYOUT: one column of cards, lockup first */
+:root{color-scheme:light;--paper:#F3F0E8;--deep:#E8E3D7;--ink:#15171A;--soft:#5E5D58;--rule:#D5CFC1;--green:#0E5B43;--rust:#A8431B}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.55 Roboto,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1040px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
+.card{background:var(--paper);border:1px solid var(--rule);border-radius:20px;padding:clamp(20px,3.5vw,36px);margin-bottom:20px}
+h2{font-size:22px;font-weight:500;letter-spacing:-.01em;margin:0 0 6px}
+p{margin:0 0 18px;color:var(--soft);max-width:62ch}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero>img{height:clamp(140px,24vw,240px)}
+.lock{display:flex;align-items:center;gap:14px;font-size:clamp(40px,7vw,64px);font-weight:500;letter-spacing:-.03em;line-height:1}
+.lock img{height:1.2em}
+.sizes{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-end;background:#CFC8B8;border-radius:14px;padding:24px}
+.sizes figure{margin:0;text-align:center;font-size:13px;color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.asset{border:1px solid var(--rule);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.asset .box{height:120px;border-radius:10px;display:grid;place-items:center;background:#CFC8B8}
+.asset .box img{height:88px}
+.asset b{font-weight:500}.asset span{font-size:14px;color:var(--soft);flex:1}
+button{font:500 15px Roboto,"Segoe UI",system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:18px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);cursor:pointer}
+button.solid{background:var(--ink);color:#fff}
+button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.sw{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.c{border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+.c i{display:block;height:72px}
+.c div{padding:12px 14px 14px;font-size:14px;color:var(--soft)}
+.c b{display:block;font-weight:500;color:var(--ink);font-size:16px}
+.c button{margin-top:10px}
+ul{margin:0;padding-left:20px;color:var(--soft)}li{margin:4px 0}
+.dont li::marker{color:var(--rust)}.do li::marker{color:var(--green)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:600px){.hero{grid-template-columns:1fr}.hero>img{height:140px}}
+</style></head><body><main>
+
+<section class="card hero">
+  <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHRpdGxlPnBxb3BheSBhcHAgaWNvbiAoaW5rLCBsaWtlIHRoZSBQYXkgYnV0dG9uKTwvdGl0bGU+CiAgPCEtLSBwYWxldHRlIGZyb20gUFFPcGF5IGFwcC91aS9UaGVtZS5rdC4gTWFyayA9IGxvd2VyY2FzZSBxIGRyYXduIGFzIGEgUVIgZmluZGVyIHBhdHRlcm4gKDE6MTozOjE6MSkgLS0+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMxNTE3MUEiLz4KICA8cGF0aCBmaWxsPSIjRjNGMEU4IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xODMuOCA4MS4ySDMyOC4yQTYwLjggNjAuOCAwIDAgMSAzODkgMTQyVjQ2MS4ySDM1MVYzNDcuMkgxODMuOEE2MC44IDYwLjggMCAwIDEgMTIzIDI4Ni40VjE0MkE2MC44IDYwLjggMCAwIDEgMTgzLjggODEuMlpNMTg3LjYgMTE5LjJIMzI0LjRBMjYuNiAyNi42IDAgMCAxIDM1MSAxNDUuOFYyODIuNkEyNi42IDI2LjYgMCAwIDEgMzI0LjQgMzA5LjJIMTg3LjZBMjYuNiAyNi42IDAgMCAxIDE2MSAyODIuNlYxNDUuOEEyNi42IDI2LjYgMCAwIDEgMTg3LjYgMTE5LjJaIi8+CiAgPHBhdGggZmlsbD0iI0YzRjBFOCIgZD0iTTIxNC4yIDE1Ny4ySDI5Ny44QTE1LjIgMTUuMiAwIDAgMSAzMTMgMTcyLjRWMjU2QTE1LjIgMTUuMiAwIDAgMSAyOTcuOCAyNzEuMkgyMTQuMkExNS4yIDE1LjIgMCAwIDEgMTk5IDI1NlYxNzIuNEExNS4yIDE1LjIgMCAwIDEgMjE0LjIgMTU3LjJaIi8+Cjwvc3ZnPg==" alt="pqopay app icon">
+  <div>
+    <div class="lock"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEyMyA4MS4yIDI2NiAzODAiIHdpZHRoPSIyNjYiIGhlaWdodD0iMzgwIj4KICA8dGl0bGU+cHFvcGF5IG1hcms8L3RpdGxlPgogIDxwYXRoIGZpbGw9IiMxNTE3MUEiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTE4My44IDgxLjJIMzI4LjJBNjAuOCA2MC44IDAgMCAxIDM4OSAxNDJWNDYxLjJIMzUxVjM0Ny4ySDE4My44QTYwLjggNjAuOCAwIDAgMSAxMjMgMjg2LjRWMTQyQTYwLjggNjAuOCAwIDAgMSAxODMuOCA4MS4yWk0xODcuNiAxMTkuMkgzMjQuNEEyNi42IDI2LjYgMCAwIDEgMzUxIDE0NS44VjI4Mi42QTI2LjYgMjYuNiAwIDAgMSAzMjQuNCAzMDkuMkgxODcuNkEyNi42IDI2LjYgMCAwIDEgMTYxIDI4Mi42VjE0NS44QTI2LjYgMjYuNiAwIDAgMSAxODcuNiAxMTkuMloiLz4KICA8cGF0aCBmaWxsPSIjMEU1QjQzIiBkPSJNMjE0LjIgMTU3LjJIMjk3LjhBMTUuMiAxNS4yIDAgMCAxIDMxMyAxNzIuNFYyNTZBMTUuMiAxNS4yIDAgMCAxIDI5Ny44IDI3MS4ySDIxNC4yQTE1LjIgMTUuMiAwIDAgMSAxOTkgMjU2VjE3Mi40QTE1LjIgMTUuMiAwIDAgMSAyMTQuMiAxNTcuMloiLz4KPC9zdmc+" alt=""><span>pqopay</span></div>
+    <p style="margin-top:18px">A lowercase q whose bowl is a real QR-code finder pattern (1:1:3:1:1 modules), because pqopay moves money by QR. The green centre is the secured key: in the app, green means synced and safe.</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>App icon</h2>
+  <p>Shown at real launcher sizes. It holds its shape down to 24 px.</p>
+  <div class="sizes">
+    <figure><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHRpdGxlPnBxb3BheSBhcHAgaWNvbjwvdGl0bGU+CiAgPCEtLSBwYWxldHRlIGZyb20gUFFPcGF5IGFwcC91aS9UaGVtZS5rdC4gTWFyayA9IGxvd2VyY2FzZSBxIGRyYXduIGFzIGEgUVIgZmluZGVyIHBhdHRlcm4gKDE6MTozOjE6MSkgLS0+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiNGM0YwRTgiLz4KICA8cGF0aCBmaWxsPSIjMTUxNzFBIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xODMuOCA4MS4ySDMyOC4yQTYwLjggNjAuOCAwIDAgMSAzODkgMTQyVjQ2MS4ySDM1MVYzNDcuMkgxODMuOEE2MC44IDYwLjggMCAwIDEgMTIzIDI4Ni40VjE0MkE2MC44IDYwLjggMCAwIDEgMTgzLjggODEuMlpNMTg3LjYgMTE5LjJIMzI0LjRBMjYuNiAyNi42IDAgMCAxIDM1MSAxNDUuOFYyODIuNkEyNi42IDI2LjYgMCAwIDEgMzI0LjQgMzA5LjJIMTg3LjZBMjYuNiAyNi42IDAgMCAxIDE2MSAyODIuNlYxNDUuOEEyNi42IDI2LjYgMCAwIDEgMTg3LjYgMTE5LjJaIi8+CiAgPHBhdGggZmlsbD0iIzBFNUI0MyIgZD0iTTIxNC4yIDE1Ny4ySDI5Ny44QTE1LjIgMTUuMiAwIDAgMSAzMTMgMTcyLjRWMjU2QTE1LjIgMTUuMiAwIDAgMSAyOTcuOCAyNzEuMkgyMTQuMkExNS4yIDE1LjIgMCAwIDEgMTk5IDI1NlYxNzIuNEExNS4yIDE1LjIgMCAwIDEgMjE0LjIgMTU3LjJaIi8+Cjwvc3ZnPg==" width="192" alt="pqopay app icon"><figcaption>192</figcaption></figure>
+    <figure><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHRpdGxlPnBxb3BheSBhcHAgaWNvbjwvdGl0bGU+CiAgPCEtLSBwYWxldHRlIGZyb20gUFFPcGF5IGFwcC91aS9UaGVtZS5rdC4gTWFyayA9IGxvd2VyY2FzZSBxIGRyYXduIGFzIGEgUVIgZmluZGVyIHBhdHRlcm4gKDE6MTozOjE6MSkgLS0+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiNGM0YwRTgiLz4KICA8cGF0aCBmaWxsPSIjMTUxNzFBIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xODMuOCA4MS4ySDMyOC4yQTYwLjggNjAuOCAwIDAgMSAzODkgMTQyVjQ2MS4ySDM1MVYzNDcuMkgxODMuOEE2MC44IDYwLjggMCAwIDEgMTIzIDI4Ni40VjE0MkE2MC44IDYwLjggMCAwIDEgMTgzLjggODEuMlpNMTg3LjYgMTE5LjJIMzI0LjRBMjYuNiAyNi42IDAgMCAxIDM1MSAxNDUuOFYyODIuNkEyNi42IDI2LjYgMCAwIDEgMzI0LjQgMzA5LjJIMTg3LjZBMjYuNiAyNi42IDAgMCAxIDE2MSAyODIuNlYxNDUuOEEyNi42IDI2LjYgMCAwIDEgMTg3LjYgMTE5LjJaIi8+CiAgPHBhdGggZmlsbD0iIzBFNUI0MyIgZD0iTTIxNC4yIDE1Ny4ySDI5Ny44QTE1LjIgMTUuMiAwIDAgMSAzMTMgMTcyLjRWMjU2QTE1LjIgMTUuMiAwIDAgMSAyOTcuOCAyNzEuMkgyMTQuMkExNS4yIDE1LjIgMCAwIDEgMTk5IDI1NlYxNzIuNEExNS4yIDE1LjIgMCAwIDEgMjE0LjIgMTU3LjJaIi8+Cjwvc3ZnPg==" width="96" alt=""><figcaption>96</figcaption></figure>
+    <figure><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHRpdGxlPnBxb3BheSBhcHAgaWNvbjwvdGl0bGU+CiAgPCEtLSBwYWxldHRlIGZyb20gUFFPcGF5IGFwcC91aS9UaGVtZS5rdC4gTWFyayA9IGxvd2VyY2FzZSBxIGRyYXduIGFzIGEgUVIgZmluZGVyIHBhdHRlcm4gKDE6MTozOjE6MSkgLS0+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiNGM0YwRTgiLz4KICA8cGF0aCBmaWxsPSIjMTUxNzFBIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xODMuOCA4MS4ySDMyOC4yQTYwLjggNjAuOCAwIDAgMSAzODkgMTQyVjQ2MS4ySDM1MVYzNDcuMkgxODMuOEE2MC44IDYwLjggMCAwIDEgMTIzIDI4Ni40VjE0MkE2MC44IDYwLjggMCAwIDEgMTgzLjggODEuMlpNMTg3LjYgMTE5LjJIMzI0LjRBMjYuNiAyNi42IDAgMCAxIDM1MSAxNDUuOFYyODIuNkEyNi42IDI2LjYgMCAwIDEgMzI0LjQgMzA5LjJIMTg3LjZBMjYuNiAyNi42IDAgMCAxIDE2MSAyODIuNlYxNDUuOEEyNi42IDI2LjYgMCAwIDEgMTg3LjYgMTE5LjJaIi8+CiAgPHBhdGggZmlsbD0iIzBFNUI0MyIgZD0iTTIxNC4yIDE1Ny4ySDI5Ny44QTE1LjIgMTUuMiAwIDAgMSAzMTMgMTcyLjRWMjU2QTE1LjIgMTUuMiAwIDAgMSAyOTcuOCAyNzEuMkgyMTQuMkExNS4yIDE1LjIgMCAwIDEgMTk5IDI1NlYxNzIuNEExNS4yIDE1LjIgMCAwIDEgMjE0LjIgMTU3LjJaIi8+Cjwvc3ZnPg==" width="48" alt=""><figcaption>48</figcaption></figure>
+    <figure><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHRpdGxlPnBxb3BheSBhcHAgaWNvbjwvdGl0bGU+CiAgPCEtLSBwYWxldHRlIGZyb20gUFFPcGF5IGFwcC91aS9UaGVtZS5rdC4gTWFyayA9IGxvd2VyY2FzZSBxIGRyYXduIGFzIGEgUVIgZmluZGVyIHBhdHRlcm4gKDE6MTozOjE6MSkgLS0+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiNGM0YwRTgiLz4KICA8cGF0aCBmaWxsPSIjMTUxNzFBIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xODMuOCA4MS4ySDMyOC4yQTYwLjggNjAuOCAwIDAgMSAzODkgMTQyVjQ2MS4ySDM1MVYzNDcuMkgxODMuOEE2MC44IDYwLjggMCAwIDEgMTIzIDI4Ni40VjE0MkE2MC44IDYwLjggMCAwIDEgMTgzLjggODEuMlpNMTg3LjYgMTE5LjJIMzI0LjRBMjYuNiAyNi42IDAgMCAxIDM1MSAxNDUuOFYyODIuNkEyNi42IDI2LjYgMCAwIDEgMzI0LjQgMzA5LjJIMTg3LjZBMjYuNiAyNi42IDAgMCAxIDE2MSAyODIuNlYxNDUuOEEyNi42IDI2LjYgMCAwIDEgMTg3LjYgMTE5LjJaIi8+CiAgPHBhdGggZmlsbD0iIzBFNUI0MyIgZD0iTTIxNC4yIDE1Ny4ySDI5Ny44QTE1LjIgMTUuMiAwIDAgMSAzMTMgMTcyLjRWMjU2QTE1LjIgMTUuMiAwIDAgMSAyOTcuOCAyNzEuMkgyMTQuMkExNS4yIDE1LjIgMCAwIDEgMTk5IDI1NlYxNzIuNEExNS4yIDE1LjIgMCAwIDEgMjE0LjIgMTU3LjJaIi8+Cjwvc3ZnPg==" width="24" alt=""><figcaption>24</figcaption></figure>
+    <figure><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHRpdGxlPnBxb3BheSBhcHAgaWNvbiAoaW5rLCBsaWtlIHRoZSBQYXkgYnV0dG9uKTwvdGl0bGU+CiAgPCEtLSBwYWxldHRlIGZyb20gUFFPcGF5IGFwcC91aS9UaGVtZS5rdC4gTWFyayA9IGxvd2VyY2FzZSBxIGRyYXduIGFzIGEgUVIgZmluZGVyIHBhdHRlcm4gKDE6MTozOjE6MSkgLS0+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMxNTE3MUEiLz4KICA8cGF0aCBmaWxsPSIjRjNGMEU4IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xODMuOCA4MS4ySDMyOC4yQTYwLjggNjAuOCAwIDAgMSAzODkgMTQyVjQ2MS4ySDM1MVYzNDcuMkgxODMuOEE2MC44IDYwLjggMCAwIDEgMTIzIDI4Ni40VjE0MkE2MC44IDYwLjggMCAwIDEgMTgzLjggODEuMlpNMTg3LjYgMTE5LjJIMzI0LjRBMjYuNiAyNi42IDAgMCAxIDM1MSAxNDUuOFYyODIuNkEyNi42IDI2LjYgMCAwIDEgMzI0LjQgMzA5LjJIMTg3LjZBMjYuNiAyNi42IDAgMCAxIDE2MSAyODIuNlYxNDUuOEEyNi42IDI2LjYgMCAwIDEgMTg3LjYgMTE5LjJaIi8+CiAgPHBhdGggZmlsbD0iI0YzRjBFOCIgZD0iTTIxNC4yIDE1Ny4ySDI5Ny44QTE1LjIgMTUuMiAwIDAgMSAzMTMgMTcyLjRWMjU2QTE1LjIgMTUuMiAwIDAgMSAyOTcuOCAyNzEuMkgyMTQuMkExNS4yIDE1LjIgMCAwIDEgMTk5IDI1NlYxNzIuNEExNS4yIDE1LjIgMCAwIDEgMjE0LjIgMTU3LjJaIi8+Cjwvc3ZnPg==" width="96" alt="pqopay ink icon"><figcaption>ink</figcaption></figure>
+    <figure><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHRpdGxlPnBxb3BheSBhcHAgaWNvbiAoaW5rLCBsaWtlIHRoZSBQYXkgYnV0dG9uKTwvdGl0bGU+CiAgPCEtLSBwYWxldHRlIGZyb20gUFFPcGF5IGFwcC91aS9UaGVtZS5rdC4gTWFyayA9IGxvd2VyY2FzZSBxIGRyYXduIGFzIGEgUVIgZmluZGVyIHBhdHRlcm4gKDE6MTozOjE6MSkgLS0+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMxNTE3MUEiLz4KICA8cGF0aCBmaWxsPSIjRjNGMEU4IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xODMuOCA4MS4ySDMyOC4yQTYwLjggNjAuOCAwIDAgMSAzODkgMTQyVjQ2MS4ySDM1MVYzNDcuMkgxODMuOEE2MC44IDYwLjggMCAwIDEgMTIzIDI4Ni40VjE0MkE2MC44IDYwLjggMCAwIDEgMTgzLjggODEuMlpNMTg3LjYgMTE5LjJIMzI0LjRBMjYuNiAyNi42IDAgMCAxIDM1MSAxNDUuOFYyODIuNkEyNi42IDI2LjYgMCAwIDEgMzI0LjQgMzA5LjJIMTg3LjZBMjYuNiAyNi42IDAgMCAxIDE2MSAyODIuNlYxNDUuOEEyNi42IDI2LjYgMCAwIDEgMTg3LjYgMTE5LjJaIi8+CiAgPHBhdGggZmlsbD0iI0YzRjBFOCIgZD0iTTIxNC4yIDE1Ny4ySDI5Ny44QTE1LjIgMTUuMiAwIDAgMSAzMTMgMTcyLjRWMjU2QTE1LjIgMTUuMiAwIDAgMSAyOTcuOCAyNzEuMkgyMTQuMkExNS4yIDE1LjIgMCAwIDEgMTk5IDI1NlYxNzIuNEExNS4yIDE1LjIgMCAwIDEgMjE0LjIgMTU3LjJaIi8+Cjwvc3ZnPg==" width="48" alt=""><figcaption>ink 48</figcaption></figure>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Files</h2>
+  <p>Copy the SVG code, then save it as a .svg file or paste it straight into a web page or slide.</p>
+  <div class="grid">
+    <div class="asset"><div class="box"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHRpdGxlPnBxb3BheSBhcHAgaWNvbjwvdGl0bGU+CiAgPCEtLSBwYWxldHRlIGZyb20gUFFPcGF5IGFwcC91aS9UaGVtZS5rdC4gTWFyayA9IGxvd2VyY2FzZSBxIGRyYXduIGFzIGEgUVIgZmluZGVyIHBhdHRlcm4gKDE6MTozOjE6MSkgLS0+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiNGM0YwRTgiLz4KICA8cGF0aCBmaWxsPSIjMTUxNzFBIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xODMuOCA4MS4ySDMyOC4yQTYwLjggNjAuOCAwIDAgMSAzODkgMTQyVjQ2MS4ySDM1MVYzNDcuMkgxODMuOEE2MC44IDYwLjggMCAwIDEgMTIzIDI4Ni40VjE0MkE2MC44IDYwLjggMCAwIDEgMTgzLjggODEuMlpNMTg3LjYgMTE5LjJIMzI0LjRBMjYuNiAyNi42IDAgMCAxIDM1MSAxNDUuOFYyODIuNkEyNi42IDI2LjYgMCAwIDEgMzI0LjQgMzA5LjJIMTg3LjZBMjYuNiAyNi42IDAgMCAxIDE2MSAyODIuNlYxNDUuOEEyNi42IDI2LjYgMCAwIDEgMTg3LjYgMTE5LjJaIi8+CiAgPHBhdGggZmlsbD0iIzBFNUI0MyIgZD0iTTIxNC4yIDE1Ny4ySDI5Ny44QTE1LjIgMTUuMiAwIDAgMSAzMTMgMTcyLjRWMjU2QTE1LjIgMTUuMiAwIDAgMSAyOTcuOCAyNzEuMkgyMTQuMkExNS4yIDE1LjIgMCAwIDEgMTk5IDI1NlYxNzIuNEExNS4yIDE1LjIgMCAwIDEgMjE0LjIgMTU3LjJaIi8+Cjwvc3ZnPg==" alt=""></div><b>pqopay-icon.svg</b><span>Main app icon on paper</span><button class="solid" data-svg="icon">Copy SVG</button></div>
+    <div class="asset"><div class="box"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHRpdGxlPnBxb3BheSBhcHAgaWNvbiAoaW5rLCBsaWtlIHRoZSBQYXkgYnV0dG9uKTwvdGl0bGU+CiAgPCEtLSBwYWxldHRlIGZyb20gUFFPcGF5IGFwcC91aS9UaGVtZS5rdC4gTWFyayA9IGxvd2VyY2FzZSBxIGRyYXduIGFzIGEgUVIgZmluZGVyIHBhdHRlcm4gKDE6MTozOjE6MSkgLS0+CiAgPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSIxMTIiIGZpbGw9IiMxNTE3MUEiLz4KICA8cGF0aCBmaWxsPSIjRjNGMEU4IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xODMuOCA4MS4ySDMyOC4yQTYwLjggNjAuOCAwIDAgMSAzODkgMTQyVjQ2MS4ySDM1MVYzNDcuMkgxODMuOEE2MC44IDYwLjggMCAwIDEgMTIzIDI4Ni40VjE0MkE2MC44IDYwLjggMCAwIDEgMTgzLjggODEuMlpNMTg3LjYgMTE5LjJIMzI0LjRBMjYuNiAyNi42IDAgMCAxIDM1MSAxNDUuOFYyODIuNkEyNi42IDI2LjYgMCAwIDEgMzI0LjQgMzA5LjJIMTg3LjZBMjYuNiAyNi42IDAgMCAxIDE2MSAyODIuNlYxNDUuOEEyNi42IDI2LjYgMCAwIDEgMTg3LjYgMTE5LjJaIi8+CiAgPHBhdGggZmlsbD0iI0YzRjBFOCIgZD0iTTIxNC4yIDE1Ny4ySDI5Ny44QTE1LjIgMTUuMiAwIDAgMSAzMTMgMTcyLjRWMjU2QTE1LjIgMTUuMiAwIDAgMSAyOTcuOCAyNzEuMkgyMTQuMkExNS4yIDE1LjIgMCAwIDEgMTk5IDI1NlYxNzIuNEExNS4yIDE1LjIgMCAwIDEgMjE0LjIgMTU3LjJaIi8+Cjwvc3ZnPg==" alt=""></div><b>pqopay-icon-ink.svg</b><span>Dark backgrounds and slides, like the Pay button</span><button class="solid" data-svg="icon-ink">Copy SVG</button></div>
+    <div class="asset"><div class="box" style="background:var(--paper);border:1px solid var(--rule)"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEyMyA4MS4yIDI2NiAzODAiIHdpZHRoPSIyNjYiIGhlaWdodD0iMzgwIj4KICA8dGl0bGU+cHFvcGF5IG1hcms8L3RpdGxlPgogIDxwYXRoIGZpbGw9IiMxNTE3MUEiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTE4My44IDgxLjJIMzI4LjJBNjAuOCA2MC44IDAgMCAxIDM4OSAxNDJWNDYxLjJIMzUxVjM0Ny4ySDE4My44QTYwLjggNjAuOCAwIDAgMSAxMjMgMjg2LjRWMTQyQTYwLjggNjAuOCAwIDAgMSAxODMuOCA4MS4yWk0xODcuNiAxMTkuMkgzMjQuNEEyNi42IDI2LjYgMCAwIDEgMzUxIDE0NS44VjI4Mi42QTI2LjYgMjYuNiAwIDAgMSAzMjQuNCAzMDkuMkgxODcuNkEyNi42IDI2LjYgMCAwIDEgMTYxIDI4Mi42VjE0NS44QTI2LjYgMjYuNiAwIDAgMSAxODcuNiAxMTkuMloiLz4KICA8cGF0aCBmaWxsPSIjMEU1QjQzIiBkPSJNMjE0LjIgMTU3LjJIMjk3LjhBMTUuMiAxNS4yIDAgMCAxIDMxMyAxNzIuNFYyNTZBMTUuMiAxNS4yIDAgMCAxIDI5Ny44IDI3MS4ySDIxNC4yQTE1LjIgMTUuMiAwIDAgMSAxOTkgMjU2VjE3Mi40QTE1LjIgMTUuMiAwIDAgMSAyMTQuMiAxNTcuMloiLz4KPC9zdmc+" alt=""></div><b>pqopay-mark.svg</b><span>Bare mark, transparent: top bar, stickers, next to text</span><button class="solid" data-svg="mark">Copy SVG</button></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Colours</h2>
+  <p>The exact tokens from the app's Theme.kt, in the same roles.</p>
+  <div class="sw">
+    <div class="c"><i style="background:#F3F0E8;border-bottom:1px solid var(--rule)"></i><div><b>Paper #F3F0E8</b>App background, icon ground<br><button data-hex="#F3F0E8">Copy hex</button></div></div>
+    <div class="c"><i style="background:#15171A"></i><div><b>Ink #15171A</b>Text, Pay button, the q<br><button data-hex="#15171A">Copy hex</button></div></div>
+    <div class="c"><i style="background:#0E5B43"></i><div><b>Green #0E5B43</b>Links, All synced, the key<br><button data-hex="#0E5B43">Copy hex</button></div></div>
+    <div class="c"><i style="background:#A8431B"></i><div><b>Rust #A8431B</b>Warnings only, never on the logo<br><button data-hex="#A8431B">Copy hex</button></div></div>
+  </div>
+</section>
+
+<section class="card two">
+  <div class="do"><h2>Do</h2><ul>
+    <li>Write the name in lowercase: pqopay, weight 500, tight spacing</li>
+    <li>Make the mark about 1.2× the height of the text</li>
+    <li>Use the ink icon on dark backgrounds</li>
+    <li>Keep clear space around the mark of at least its stem width</li></ul></div>
+  <div class="dont"><h2>Don't</h2><ul>
+    <li>Recolour the mark or put rust in it</li>
+    <li>Rotate, stretch or outline it</li>
+    <li>Put the paper icon on a paper background</li>
+    <li>Add gradients, shadows or effects</li></ul></div>
+</section>
+
+</main>
+<div class="toast" role="status" aria-live="polite"></div>
+<script>{
+const SVG = {"icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\" width=\"512\" height=\"512\">\n  <title>pqopay app icon<\/title>\n  <!-- palette from PQOpay app/ui/Theme.kt. Mark = lowercase q drawn as a QR finder pattern (1:1:3:1:1) -->\n  <rect width=\"512\" height=\"512\" rx=\"112\" fill=\"#F3F0E8\"/>\n  <path fill=\"#15171A\" fill-rule=\"evenodd\" d=\"M183.8 81.2H328.2A60.8 60.8 0 0 1 389 142V461.2H351V347.2H183.8A60.8 60.8 0 0 1 123 286.4V142A60.8 60.8 0 0 1 183.8 81.2ZM187.6 119.2H324.4A26.6 26.6 0 0 1 351 145.8V282.6A26.6 26.6 0 0 1 324.4 309.2H187.6A26.6 26.6 0 0 1 161 282.6V145.8A26.6 26.6 0 0 1 187.6 119.2Z\"/>\n  <path fill=\"#0E5B43\" d=\"M214.2 157.2H297.8A15.2 15.2 0 0 1 313 172.4V256A15.2 15.2 0 0 1 297.8 271.2H214.2A15.2 15.2 0 0 1 199 256V172.4A15.2 15.2 0 0 1 214.2 157.2Z\"/>\n<\/svg>", "icon-ink": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 512 512\" width=\"512\" height=\"512\">\n  <title>pqopay app icon (ink, like the Pay button)<\/title>\n  <!-- palette from PQOpay app/ui/Theme.kt. Mark = lowercase q drawn as a QR finder pattern (1:1:3:1:1) -->\n  <rect width=\"512\" height=\"512\" rx=\"112\" fill=\"#15171A\"/>\n  <path fill=\"#F3F0E8\" fill-rule=\"evenodd\" d=\"M183.8 81.2H328.2A60.8 60.8 0 0 1 389 142V461.2H351V347.2H183.8A60.8 60.8 0 0 1 123 286.4V142A60.8 60.8 0 0 1 183.8 81.2ZM187.6 119.2H324.4A26.6 26.6 0 0 1 351 145.8V282.6A26.6 26.6 0 0 1 324.4 309.2H187.6A26.6 26.6 0 0 1 161 282.6V145.8A26.6 26.6 0 0 1 187.6 119.2Z\"/>\n  <path fill=\"#F3F0E8\" d=\"M214.2 157.2H297.8A15.2 15.2 0 0 1 313 172.4V256A15.2 15.2 0 0 1 297.8 271.2H214.2A15.2 15.2 0 0 1 199 256V172.4A15.2 15.2 0 0 1 214.2 157.2Z\"/>\n<\/svg>", "mark": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"123 81.2 266 380\" width=\"266\" height=\"380\">\n  <title>pqopay mark<\/title>\n  <path fill=\"#15171A\" fill-rule=\"evenodd\" d=\"M183.8 81.2H328.2A60.8 60.8 0 0 1 389 142V461.2H351V347.2H183.8A60.8 60.8 0 0 1 123 286.4V142A60.8 60.8 0 0 1 183.8 81.2ZM187.6 119.2H324.4A26.6 26.6 0 0 1 351 145.8V282.6A26.6 26.6 0 0 1 324.4 309.2H187.6A26.6 26.6 0 0 1 161 282.6V145.8A26.6 26.6 0 0 1 187.6 119.2Z\"/>\n  <path fill=\"#0E5B43\" d=\"M214.2 157.2H297.8A15.2 15.2 0 0 1 313 172.4V256A15.2 15.2 0 0 1 297.8 271.2H214.2A15.2 15.2 0 0 1 199 256V172.4A15.2 15.2 0 0 1 214.2 157.2Z\"/>\n<\/svg>"};
+const toast = document.querySelector('.toast'); let t;
+const say = m => { toast.textContent = m; toast.classList.add('on'); clearTimeout(t); t = setTimeout(() => toast.classList.remove('on'), 1600); };
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const text = b.dataset.svg ? SVG[b.dataset.svg] : b.dataset.hex;
+  try { await navigator.clipboard.writeText(text); say(b.dataset.svg ? 'SVG copied' : text + ' copied'); }
+  catch (_) { say('Copy was blocked by the browser'); }
+});
+}</script>
+</body></html>

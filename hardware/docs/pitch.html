@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQOpay Relay Pitch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&family=Roboto+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE the PQOpay app itself, scaled up: calm, exact, ledger-like; no hype
+   IDEA each slide is a page of the wallet: wordmark + account id header, eyebrow labels, rules, ledger rows, slab buttons
+   PICTURE app screens, a ruled route with a green packet and the app's thin progress bar, ledger tables that fill row by row
+   COLOUR the app's Ink palette: paper #F3F0E8, paperDeep #E8E3D7, ink #15171A, inkSoft #5E5D58, rule #D5CFC1, green #0E5B43, greenSoft #DCE8E1, rust #A8431B
+   TYPE Roboto 500 (Android default, as the app) with tabular figures; Roboto Mono for ids and byte counts
+   LAYOUT 1920x1080 stage; app header row on every slide, eyebrow + title top-left, content on rules below */
+:root{--paper:#F3F0E8;--deep:#E8E3D7;--ink:#15171A;--soft:#5E5D58;--rule:#D5CFC1;--green:#0E5B43;--gsoft:#DCE8E1;--rust:#A8431B}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#d9d4c8;color:var(--ink);font-family:Roboto,system-ui,sans-serif;font-feature-settings:"tnum";overflow:hidden}
+#vp{position:fixed;inset:0}
+#stage{width:1920px;height:1080px;position:absolute;left:50%;top:50%;transform-origin:center}
+.s{position:absolute;inset:0;padding:150px 140px 130px;background:var(--paper);display:none;flex-direction:column;overflow:hidden}
+.s.on{display:flex}
+.s.deep{background:var(--deep)}
+.s.dark{background:var(--ink);color:var(--paper)}
+.hdr{position:absolute;left:140px;right:140px;top:56px;display:flex;justify-content:space-between;align-items:center}
+.hdr .wm{font-size:34px;font-weight:500;letter-spacing:-.03em;display:inline-flex;align-items:center;gap:12px}
+.hdr .mk{width:21px;height:30px}
+.foot .mk{width:13px;height:19px;margin-right:12px;vertical-align:-3px}
+.mono,.hdr .id{font-family:"Roboto Mono",ui-monospace,monospace;font-size:24px;color:var(--soft);letter-spacing:.02em}
+.dark .hdr .id,.dark .soft{color:#a9a69c}
+.eb{font-size:24px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin:0 0 14px}
+h1{font-size:120px;font-weight:500;letter-spacing:-.03em;line-height:1.02;margin:0}
+h2{font-size:64px;font-weight:500;letter-spacing:-.02em;line-height:1.08;margin:0 0 48px;max-width:1500px}
+h3{font-size:36px;font-weight:500;margin:0 0 10px}
+p,li,td{font-size:32px;line-height:1.4}
+p{margin:0}
+.soft{color:var(--soft)}
+.g{color:var(--green)}.r{color:var(--rust)}
+.rule{height:2px;background:var(--rule)}
+.foot{position:absolute;left:140px;right:140px;bottom:52px;display:flex;justify-content:space-between;font-size:22px;color:var(--soft)}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--green);margin-right:14px;vertical-align:2px}
+.dot.r{background:var(--rust)}.dot.k{background:var(--soft)}
+.status{font-size:30px;color:var(--soft)}
+/* amount, like the app's Amount(): small currency top-left, faded paisa */
+.amt{display:flex;align-items:flex-start;font-weight:500;letter-spacing:-.03em;line-height:1}
+.amt .cur{font-size:.34em;color:var(--soft);margin:.22em 10px 0 0;letter-spacing:0}
+.amt .p{opacity:.4}
+/* ledger */
+.led{width:100%;border-collapse:collapse}
+.led td,.led th{border-bottom:2px solid var(--rule);padding:22px 0;text-align:left;vertical-align:top}
+.led th{font-size:22px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);padding:0 0 14px}
+.big td{font-size:38px;padding:34px 0}
+.tight td{padding:13px 0}
+.led td.n{text-align:right;white-space:nowrap}
+.led tr.top td{border-top:2px solid var(--rule)}
+/* note, like the app's Note() */
+.note{display:flex;gap:20px;align-items:center;background:var(--gsoft);border-radius:18px;padding:26px 32px;font-size:32px}
+.note:before{content:"";flex:none;width:12px;height:12px;border-radius:50%;background:var(--green)}
+.note.w{background:rgba(168,67,27,.09)}
+.note.w:before{background:var(--rust)}
+/* slab buttons */
+.slab{height:92px;border-radius:22px;display:grid;place-items:center;font-size:30px;font-weight:500;background:var(--ink);color:var(--paper)}
+.slab.o{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+/* motion: plain rule is the finished look */
+.on .up{animation:up .6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes up{from{opacity:0;transform:translateY(18px)}}
+.d1{animation-delay:.1s!important}.d2{animation-delay:.2s!important}.d3{animation-delay:.3s!important}.d4{animation-delay:.4s!important}
+.f{opacity:0;transition:opacity .4s}
+.f.v{opacity:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:110px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:70px}
+/* phone, drawn as the app screen */
+.phone{width:400px;height:760px;border-radius:56px;border:10px solid var(--ink);background:var(--paper);padding:36px 30px 30px;display:flex;flex-direction:column}
+.phone .top{display:flex;justify-content:space-between;align-items:center;font-size:24px;font-weight:500}
+.phone .top .mono{font-size:16px}
+.phone .eb{font-size:15px;margin:44px 0 6px}
+.phone .amt{font-size:64px}
+.phone .status{font-size:18px;margin-top:10px}
+.qr{display:grid;grid-template-columns:repeat(21,1fr);width:300px;height:300px;margin:26px auto 0}
+.qr b{background:var(--ink)}
+.qr b.o{background:transparent}
+.prog{height:8px;border-radius:4px;background:var(--rule);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--green)}
+/* chrome */
+#notes{position:fixed;left:0;right:0;bottom:0;max-height:36vh;overflow:auto;background:#15171Af2;color:#F3F0E8;padding:16px max(4vw,16px) 22px;font-size:17px;line-height:1.55;display:none;z-index:5}
+#notes.show{display:block}
+#notes b{color:#9fc9b4;font-weight:500}
+#bar{position:fixed;left:0;top:0;height:4px;background:var(--green);transition:width .3s;z-index:6}
+#nav{position:fixed;right:12px;top:12px;display:flex;gap:8px;z-index:6}
+#nav button{font:500 14px Roboto,sans-serif;color:var(--ink);background:#F3F0E8e6;border:1px solid var(--rule);border-radius:10px;min-width:44px;height:40px;cursor:pointer}
+#nav button:focus-visible{outline:2px solid var(--green)}
+#hint{position:fixed;right:14px;bottom:10px;font-size:12px;color:#6f6c63;z-index:4}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="vp"><div id="stage"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="pqm" viewBox="123 81.2 266 380"><path fill="#15171A" fill-rule="evenodd" d="M183.8 81.2H328.2A60.8 60.8 0 0 1 389 142V461.2H351V347.2H183.8A60.8 60.8 0 0 1 123 286.4V142A60.8 60.8 0 0 1 183.8 81.2ZM187.6 119.2H324.4A26.6 26.6 0 0 1 351 145.8V282.6A26.6 26.6 0 0 1 324.4 309.2H187.6A26.6 26.6 0 0 1 161 282.6V145.8A26.6 26.6 0 0 1 187.6 119.2Z"/><path fill="#0E5B43" d="M214.2 157.2H297.8A15.2 15.2 0 0 1 313 172.4V256A15.2 15.2 0 0 1 297.8 271.2H214.2A15.2 15.2 0 0 1 199 256V172.4A15.2 15.2 0 0 1 214.2 157.2Z"/></symbol></svg>
+
+<!-- 1 -->
+<section class="s" data-notes="Open plainly. 'This is PQOpay: digital cash that works with no signal, signed with post-quantum cryptography.' Two problems: when the network goes, payments stop, in hill villages, after a landslide, in a festival crowd. And payment traffic recorded today can be decrypted later by a quantum computer. My teammate built the wallet and server; I built the radio hubs that carry offline payments home.">
+  <div class="hdr"><span class="wm"><svg class="mk" role="img" aria-label="pqopay logo"><use href="#pqm"/></svg>pqopay</span><span class="id">3fd6 ef43 c75c</span></div>
+  <p class="eb up">Offline payments · post-quantum</p>
+  <h1 class="up d1">Cash that works<br>without a signal.</h1>
+  <div class="grid2" style="margin-top:auto">
+    <div class="up d2">
+      <div class="note w" style="font-size:34px">Couldn't reach the server. Check the connection and try again.</div>
+      <p class="soft" style="margin-top:22px">What every wallet says in a hill village, after a landslide, or in a festival crowd.</p>
+    </div>
+    <div class="up d3">
+      <h3 style="font-size:44px;letter-spacing:-.02em">Harvest now, decrypt later</h3>
+      <p class="soft">Payment traffic recorded today can be opened by a future quantum computer. Classical signatures can be forged then too.</p>
+    </div>
+  </div>
+  <div class="foot"><span><svg class="mk" aria-hidden="true"><use href="#pqm"/></svg>PQOpay wallet + PQ Relay hubs</span><span>1 / 6</span></div>
+</section>
+
+<!-- 2 -->
+<section class="s" data-notes="Walk the payment, one click per row. Money is loaded online and becomes bonds: fixed-value notes signed by the issuer, valid 30 days. The receiver shows a QR with account, amount and currency. The payer's wallet picks bonds that add up exactly, like banknotes, signs each over with ML-DSA-44 and plays an animated QR: a typical payment is 10 to 30 KB, 15 to 45 frames. The receiver checks every signature offline. The change then waits to sync, and that is where the relay comes in.">
+  <div class="hdr"><span class="wm"><svg class="mk" role="img" aria-label="pqopay logo"><use href="#pqm"/></svg>pqopay</span><span class="id">how a payment works</span></div>
+  <div style="display:grid;grid-template-columns:900px 1fr;gap:100px;flex:1">
+    <div style="display:flex;gap:60px;align-items:center" class="up">
+      <div class="phone">
+        <div class="top"><span>pqopay</span><span class="mono">receive</span></div>
+        <p class="eb">Request</p>
+        <div class="amt"><span class="cur">Rs</span>1,250<span class="p">.00</span></div>
+        <div class="qr" id="qrA"></div>
+        <p class="status" style="text-align:center">Show this to the payer</p>
+      </div>
+      <div class="phone">
+        <div class="top"><span>pqopay</span><span class="mono">pay</span></div>
+        <p class="eb">Sending</p>
+        <div class="amt"><span class="cur">Rs</span>1,250<span class="p">.00</span></div>
+        <div class="qr" id="qrB"></div>
+        <div class="prog" style="margin-top:22px"><i id="qrp"></i></div>
+        <p class="status" id="frm">frame 1 of 32</p>
+      </div>
+    </div>
+    <div>
+      <p class="eb up">How a payment works</p>
+      <h2 class="up d1" style="font-size:56px">No network at any step.</h2>
+      <table class="led">
+        <tr class="f top"><td>Receiver shows a request QR: account, amount, currency.</td></tr>
+        <tr class="f"><td>Payer picks bonds that add up exactly and signs each over with <span class="g">ML-DSA-44</span>.</td></tr>
+        <tr class="f"><td>An animated QR carries 10 to 30 KB in 15 to 45 frames.</td></tr>
+        <tr class="f"><td>Receiver checks every signature offline. The change waits to sync.</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="foot"><span><svg class="mk" aria-hidden="true"><use href="#pqm"/></svg>Amount is an example</span><span>2 / 6</span></div>
+</section>
+
+<!-- 3 -->
+<section class="s" data-notes="The architecture, left to right. The phone's SDK seals the pending sync report to the server with ML-KEM and hands it out as relayPacket(). The phone joins the field hub's Wi-Fi from the QR sticker and posts it to /v1/sync, the same request it would send the server. The field hub stores it in flash, cuts it into 6.8 KB segments, encrypts each with AES-256-GCM and sends them over nRF24 at 250 kbps. The gateway checks every tag and counter, rebuilds the packet and posts it to the PQOpay server over the internet. The server opens it, verifies every signature, updates the ledger. Its answer goes back as a signed ack, and only then does the field hub delete its copy. Range of about a kilometre is our estimate.">
+  <div class="hdr"><span class="wm"><svg class="mk" role="img" aria-label="pqopay logo"><use href="#pqm"/></svg>pqopay</span><span class="id">architecture</span></div>
+  <p class="eb up">Architecture</p>
+  <h2 class="up d1" style="margin-bottom:30px">How an offline payment reaches the ledger.</h2>
+  <svg class="up d2" viewBox="0 0 1640 600" width="1640" height="600" aria-label="Architecture: phone app to field hub over Wi-Fi, field hub to gateway over nRF24 radio, gateway to PQOpay server over HTTP, with a signed acknowledgement returning to the field hub">
+    <rect x="0" y="0" width="830" height="600" fill="#E8E3D7"/>
+    <text x="20" y="38" font-size="20" font-weight="500" letter-spacing="1.6" fill="#5E5D58">NO SIGNAL</text>
+    <text x="1620" y="38" font-size="20" font-weight="500" letter-spacing="1.6" fill="#5E5D58" text-anchor="end">INTERNET</text>
+    <line x1="320" y1="300" x2="440" y2="300" stroke="#15171A" stroke-width="4"/>
+    <line x1="740" y1="300" x2="900" y2="300" stroke="#15171A" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round"><animate attributeName="stroke-dashoffset" from="0" to="-32" dur="0.8s" repeatCount="indefinite"/></line>
+    <line x1="1200" y1="300" x2="1320" y2="300" stroke="#15171A" stroke-width="4"/>
+    <circle r="11" fill="#0E5B43"><animateMotion dur="8s" repeatCount="indefinite" path="M170 300 H1470"/></circle>
+    <g fill="#F3F0E8" stroke="#15171A" stroke-width="3">
+      <rect x="20" y="70" width="300" height="400" rx="16"/><rect x="440" y="70" width="300" height="400" rx="16"/>
+      <rect x="900" y="70" width="300" height="400" rx="16"/><rect x="1320" y="70" width="300" height="400" rx="16"/>
+    </g>
+    <g font-size="30" font-weight="500" fill="#15171A">
+      <text x="44" y="122">Phone</text><text x="464" y="122">Field hub</text><text x="924" y="122">Gateway</text><text x="1344" y="122">Server</text>
+    </g>
+    <g font-size="20" fill="#5E5D58">
+      <text x="44" y="152">Android · PQOpay SDK</text><text x="464" y="152">ESP32 + nRF24 PA+LNA</text><text x="924" y="152">ESP32 + nRF24 PA+LNA</text><text x="1344" y="152">Kotlin · Ktor</text>
+    </g>
+    <g stroke="#D5CFC1" stroke-width="2">
+      <line x1="44" y1="176" x2="296" y2="176"/><line x1="464" y1="176" x2="716" y2="176"/><line x1="924" y1="176" x2="1176" y2="176"/><line x1="1344" y1="176" x2="1596" y2="176"/>
+    </g>
+    <g font-size="20" fill="#15171A" font-family="Roboto Mono, monospace">
+      <text x="44" y="220">Compose wallet</text><text x="44" y="262">ML-DSA-44 key</text><text x="44" y="304" fill="#0E5B43">relayPacket()</text><text x="44" y="346">sealed ML-KEM-768</text><text x="44" y="388">+ X25519</text>
+      <text x="464" y="220">Wi-Fi AP</text><text x="464" y="262">POST /v1/sync</text><text x="464" y="304" fill="#0E5B43">LittleFS queue</text><text x="464" y="346">AES-256-GCM</text><text x="464" y="388">6,851 B segments</text>
+      <text x="924" y="220">tag + counter check</text><text x="924" y="262">rebuild in flash</text><text x="924" y="304" fill="#0E5B43">HTTP POST</text><text x="924" y="346">Wi-Fi client</text><text x="924" y="388">signed acks</text>
+      <text x="1344" y="220">POST /v1/sync</text><text x="1344" y="262">open ML-KEM</text><text x="1344" y="304" fill="#0E5B43">verify ML-DSA</text><text x="1344" y="346">ledger</text><text x="1344" y="388">double-spend check</text>
+    </g>
+    <g font-size="20" fill="#5E5D58" text-anchor="middle">
+      <text x="380" y="282">Wi-Fi</text>
+      <text x="820" y="270">nRF24</text><text x="820" y="336">250 kbps</text>
+      <text x="1260" y="282">HTTP</text>
+    </g>
+    <path d="M1470 470 V530 H590 V478" fill="none" stroke="#0E5B43" stroke-width="3" stroke-dasharray="10 8"/>
+    <path d="M580 490 L590 474 L600 490" fill="none" stroke="#0E5B43" stroke-width="3"/>
+    <text x="1030" y="568" font-size="22" fill="#0E5B43" text-anchor="middle">server's answer returns as a signed ack · only then the field hub deletes its copy</text>
+  </svg>
+  <div class="foot"><span><svg class="mk" aria-hidden="true"><use href="#pqm"/></svg>Radio range about 1 km line of sight (estimate)</span><span>3 / 6</span></div>
+</section>
+
+<!-- 4 -->
+<section class="s deep" data-notes="Security in one picture: who holds which key. The phone holds its ML-DSA-44 signing key in the Android Keystore and signs every bond handover and sync report. The server holds the ML-KEM-768 plus X25519 key that opens packets, and the issuer key that mints bonds. The hubs hold only an AES-256 link key: enough to protect the radio hop, with counters against replays and signed acks, but not enough to open a packet or sign anything. So the hubs carry payments they can't read or forge. Then, click by click: double spends. Nothing purely offline can stop paying the same bond twice, so the server catches it on sync: first copy wins, the other recipient is owed the value, the signer's account is frozen, and bonds move at most 4 times before they must be swapped online.">
+  <div class="hdr"><span class="wm"><svg class="mk" role="img" aria-label="pqopay logo"><use href="#pqm"/></svg>pqopay</span><span class="id">security</span></div>
+  <p class="eb up">Security</p>
+  <h2 class="up d1" style="margin-bottom:34px">Hubs carry payments they can't read or forge.</h2>
+  <svg class="up d2" viewBox="0 0 1640 300" width="1640" height="300" aria-label="Key custody: phone holds signing keys, hubs hold only a link key, server holds the opening key and issuer key">
+    <g fill="#F3F0E8" stroke="#15171A" stroke-width="3">
+      <rect x="0" y="20" width="440" height="260" rx="16"/><rect x="600" y="20" width="440" height="260" rx="16" stroke="#5E5D58" stroke-dasharray="8 6"/><rect x="1200" y="20" width="440" height="260" rx="16"/>
+    </g>
+    <line x1="440" y1="150" x2="600" y2="150" stroke="#15171A" stroke-width="4"/><line x1="1040" y1="150" x2="1200" y2="150" stroke="#15171A" stroke-width="4"/>
+    <g font-size="30" font-weight="500" fill="#15171A"><text x="28" y="72">Phone holds</text><text x="628" y="72">Hubs hold</text><text x="1228" y="72">Server holds</text></g>
+    <g font-size="22" font-family="Roboto Mono, monospace" fill="#15171A">
+      <text x="28" y="126" fill="#0E5B43">ML-DSA-44 signing key</text><text x="28" y="160" fill="#5E5D58">in Android Keystore</text><text x="28" y="210" fill="#0E5B43">ML-KEM-768 + X25519</text><text x="28" y="244" fill="#5E5D58">for server replies</text>
+      <text x="628" y="126">AES-256 link key only</text><text x="628" y="160" fill="#5E5D58">counters · signed acks</text><text x="628" y="210" fill="#A8431B">cannot open a packet</text><text x="628" y="244" fill="#A8431B">cannot sign anything</text>
+      <text x="1228" y="126" fill="#0E5B43">ML-KEM-768 + X25519</text><text x="1228" y="160" fill="#5E5D58">opens relay packets</text><text x="1228" y="210" fill="#0E5B43">ML-DSA issuer key</text><text x="1228" y="244" fill="#5E5D58">mints bonds</text>
+    </g>
+  </svg>
+  <p class="eb f" style="margin-top:40px">Double spends, caught on sync</p>
+  <table class="led tight">
+    <tr class="f top"><td style="width:72%"><span class="dot"></span>First copy of a bond to reach the server</td><td class="n g">accepted</td></tr>
+    <tr class="f"><td><span class="dot r"></span>Second copy: that recipient is owed the value</td><td class="n r">conflict</td></tr>
+    <tr class="f"><td><span class="dot r"></span>Account that signed both · bonds move at most 4 times</td><td class="n r">frozen</td></tr>
+  </table>
+  <div class="foot"><span><svg class="mk" aria-hidden="true"><use href="#pqm"/></svg>ML-DSA: FIPS 204 · ML-KEM: FIPS 203</span><span>4 / 6</span></div>
+</section>
+
+<!-- 5 -->
+<section class="s" data-notes="The hardware. Two identical builds: an ESP32 and an nRF24L01 with PA and LNA, on a 5 volt adapter board. The field hub runs a Wi-Fi access point for phones; the gateway joins the internet. Every number comes from our firmware: 250 kbps for range, channel 108 above Wi-Fi, 32-byte frames, 6,851-byte encrypted segments, packets up to 256 KB kept in flash until the server confirms. Stack: C++ on Arduino-ESP32 4.x, RF24, mbedtls PSA, LittleFS; 7 of 7 on-device tests pass.">
+  <div class="hdr"><span class="wm"><svg class="mk" role="img" aria-label="pqopay logo"><use href="#pqm"/></svg>pqopay</span><span class="id">hardware</span></div>
+  <p class="eb up">Hardware</p>
+  <h2 class="up d1">Two hubs, off-the-shelf parts.</h2>
+  <div style="display:grid;grid-template-columns:620px 1fr;gap:110px">
+    <svg class="up d2" viewBox="0 0 620 520" width="620" height="520" aria-label="ESP32 board wired to an nRF24 radio module with an antenna">
+      <rect x="10" y="150" width="270" height="350" rx="18" fill="none" stroke="#15171A" stroke-width="4"/>
+      <rect x="70" y="200" width="150" height="110" rx="8" fill="#E8E3D7"/>
+      <text x="145" y="400" font-size="34" font-weight="500" text-anchor="middle" fill="#15171A">ESP32</text>
+      <text x="145" y="440" font-size="22" text-anchor="middle" fill="#5E5D58">Wi-Fi · flash</text>
+      <rect x="390" y="240" width="210" height="170" rx="14" fill="none" stroke="#15171A" stroke-width="4"/>
+      <text x="495" y="320" font-size="30" font-weight="500" text-anchor="middle" fill="#15171A">nRF24</text>
+      <text x="495" y="356" font-size="20" text-anchor="middle" fill="#5E5D58">PA + LNA</text>
+      <rect x="545" y="40" width="12" height="200" rx="6" fill="#15171A"/>
+      <path d="M580 80 a34 34 0 0 1 0 52" fill="none" stroke="#0E5B43" stroke-width="4" stroke-linecap="round"><animate attributeName="opacity" values="0;1;0" dur="2s" repeatCount="indefinite"/></path>
+      <g stroke="#5E5D58" stroke-width="3"><line x1="280" y1="270" x2="390" y2="270"/><line x1="280" y1="300" x2="390" y2="300"/><line x1="280" y1="330" x2="390" y2="330"/><line x1="280" y1="360" x2="390" y2="360"/><line x1="280" y1="390" x2="390" y2="390"/></g>
+      <g font-size="16" fill="#5E5D58" text-anchor="middle" font-family="Roboto Mono, monospace"><text x="335" y="263">CE</text><text x="335" y="293">CSN</text><text x="335" y="323">SCK</text><text x="335" y="353">MOSI</text><text x="335" y="383">MISO</text></g>
+    </svg>
+    <table class="led tight up d3">
+      <tr class="top"><td class="soft" style="width:36%">Radio</td><td>nRF24L01+ PA+LNA, 2.4 GHz, ch 108</td></tr>
+      <tr><td class="soft">Data rate</td><td>250 kbps, for range</td></tr>
+      <tr><td class="soft">On air</td><td>32-byte frames, hardware retries</td></tr>
+      <tr><td class="soft">Segment</td><td>6,851 bytes, AES-256-GCM</td></tr>
+      <tr><td class="soft">Packet</td><td>up to 256 KB, kept in flash</td></tr>
+      <tr><td class="soft">Firmware</td><td>C++, Arduino-ESP32 4.x, RF24, mbedtls PSA</td></tr>
+      <tr><td class="soft">Tests</td><td>7 of 7 on-device tests pass</td></tr>
+    </table>
+  </div>
+  <div class="foot"><span><svg class="mk" aria-hidden="true"><use href="#pqm"/></svg>Field hub: Wi-Fi access point · Gateway: Wi-Fi to the internet</span><span>5 / 6</span></div>
+</section>
+
+<!-- 6 -->
+<section class="s" data-notes="Live demo: two phones pay offline by QR; the payer joins the hub's Wi-Fi from the sticker and sends its relay packet; the gateway log shows encrypted segments arriving and the server's reply; the ledger shows the payment synced. If the radio misbehaves on stage, the serial logs still show segments and acks. Then what's next: LoRa for 5 to 10 km, ML-KEM between hubs, hubs relaying for each other; on the product side a database ledger, a real payment gateway, KYC and the issuer key in an HSM. The ask: a pilot site with no signal, and mentors in payments and regulation. Thank you.">
+  <div class="hdr"><span class="wm"><svg class="mk" role="img" aria-label="pqopay logo"><use href="#pqm"/></svg>pqopay</span><span class="id">demo · next</span></div>
+  <div class="grid2" style="flex:1">
+    <div>
+      <p class="eb up">Live demo</p>
+      <h2 class="up d1" style="font-size:56px">What you'll see.</h2>
+      <table class="led up d2">
+        <tr class="top"><td class="mono" style="width:60px;font-size:28px">1</td><td>Two phones pay offline by QR.</td></tr>
+        <tr><td class="mono" style="font-size:28px">2</td><td>Payer scans the hub sticker and sends its packet.</td></tr>
+        <tr><td class="mono" style="font-size:28px">3</td><td>Gateway log: segments arrive, server replies.</td></tr>
+        <tr><td class="mono" style="font-size:28px">4</td><td>Ledger shows the payment synced.</td></tr>
+      </table>
+    </div>
+    <div>
+      <p class="eb up">Next</p>
+      <h2 class="up d1" style="font-size:56px">What's left, what we need.</h2>
+      <table class="led up d3">
+        <tr class="top"><td class="soft" style="width:32%">Radio</td><td>LoRa for 5 to 10 km, ML-KEM between hubs, relay mesh</td></tr>
+        <tr><td class="soft">Product</td><td>Database ledger, real gateway, KYC, issuer key in HSM</td></tr>
+        <tr><td class="g">Our ask</td><td>A pilot site with no signal, and mentors in payments and regulation</td></tr>
+      </table>
+      <div style="display:flex;gap:24px;margin-top:44px" class="up d4"><div class="slab o" style="flex:1">Receive</div><div class="slab" style="flex:1">Pay</div></div>
+    </div>
+  </div>
+  <div class="foot"><span><svg class="mk" aria-hidden="true"><use href="#pqm"/></svg>Thank you · currency NPR</span><span>6 / 6</span></div>
+</section>
+
+</div></div>
+<div id="notes" aria-live="polite"></div>
+<div id="nav"><button id="prev" aria-label="Previous">&#8592;</button><button id="next" aria-label="Next">&#8594;</button><button id="nbtn" aria-label="Toggle speaker notes">Notes</button></div>
+<div id="hint">← → or click · N notes · F fullscreen</div>
+<script>
+{
+  const stage = document.getElementById('stage');
+  const slides = [...document.querySelectorAll('.s')];
+  const notes = document.getElementById('notes');
+  const bar = document.getElementById('bar');
+  let cur = -1, step = 0, timer = null;
+
+  const fit = () => { stage.style.transform = `translate(-50%,-50%) scale(${Math.min(innerWidth / 1920, innerHeight / 1080)})`; };
+  const ro = new ResizeObserver(fit);
+  ro.observe(document.body);
+
+  const frags = s => [...s.querySelectorAll('.f')];
+
+  const FINDERS = [[0, 0], [0, 14], [14, 0]];
+  const qrFill = (el, seed) => {
+    let s = seed, h = '';
+    for (let r = 0; r < 21; r++) for (let c = 0; c < 21; c++) {
+      s = s * 16807 % 2147483647;
+      const fz = FINDERS.find(([y, x]) => r >= y && r < y + 7 && c >= x && c < x + 7);
+      let on = s % 2 === 0;
+      if (fz) { const [y, x] = fz; on = r === y || r === y + 6 || c === x || c === x + 6 || (r > y + 1 && r < y + 5 && c > x + 1 && c < x + 5); }
+      h += on ? '<b></b>' : '<b class="o"></b>';
+    }
+    el.innerHTML = h;
+  };
+
+  // live bits: animated QR on the payment slide, segment progress on the relay slide
+  const live = s => {
+    clearInterval(timer);
+    const a = s.querySelector('#qrA');
+    if (a) {
+      qrFill(a, 4242);
+      const b = document.getElementById('qrB'), t = document.getElementById('frm'), p = document.getElementById('qrp');
+      let n = 0;
+      const tick = () => { qrFill(b, 1000 + n * 7919); t.textContent = `frame ${n % 32 + 1} of 32`; p.style.width = ((n % 32 + 1) / 32 * 100) + '%'; n++; };
+      tick();
+      timer = setInterval(tick, 400); // under 3 changes a second
+    }
+    const sp = s.querySelector('#segp');
+    if (sp) {
+      const st = document.getElementById('segt'), hub = document.getElementById('hubs');
+      let n = 0;
+      const tick = () => {
+        const k = n % 10, seg = Math.min(k + 1, 8);
+        sp.style.width = (seg / 8 * 100) + '%';
+        st.textContent = `${seg} of 8 · 6,851 B each`;
+        hub.innerHTML = k >= 8 ? '<span class="dot"></span>All synced, copy deleted' : '<span class="dot r"></span>1 packet waiting to send';
+        n++;
+      };
+      tick();
+      timer = setInterval(tick, 700);
+    }
+  };
+
+  const render = () => {
+    slides.forEach((s, i) => s.classList.toggle('on', i === cur));
+    frags(slides[cur]).forEach((f, i) => f.classList.toggle('v', i < step));
+    notes.textContent = '';
+    const lab = document.createElement('b');
+    lab.textContent = `Slide ${cur + 1}/${slides.length}  `;
+    notes.append(lab, slides[cur].dataset.notes || '');
+    bar.style.width = ((cur + 1) / slides.length * 100) + '%';
+    if (location.hash !== '#s' + (cur + 1)) history.replaceState(null, '', '#s' + (cur + 1));
+  };
+
+  const go = (i, st) => {
+    const to = Math.max(0, Math.min(slides.length - 1, i));
+    const moved = to !== cur;
+    cur = to;
+    step = st ?? 0;
+    render();
+    if (moved) live(slides[cur]);
+  };
+  const next = () => { if (step < frags(slides[cur]).length) { step++; render(); } else if (cur < slides.length - 1) go(cur + 1); };
+  const prev = () => { if (step > 0) { step--; render(); } else if (cur > 0) go(cur - 1, frags(slides[cur - 1]).length); };
+  const toggleNotes = () => notes.classList.toggle('show');
+
+  addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(slides.length - 1);
+    else if (e.key === 'n' || e.key === 'N') toggleNotes();
+    else if (e.key === 'f' || e.key === 'F') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); } catch (_) {} }
+  });
+  document.getElementById('vp').addEventListener('click', e => (e.clientX < innerWidth * 0.25 ? prev() : next()));
+  document.getElementById('prev').addEventListener('click', prev);
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('nbtn').addEventListener('click', toggleNotes);
+  const fromHash = () => { const m = /^#s(\d+)$/.exec(location.hash); go(m ? +m[1] - 1 : Math.max(cur, 0)); };
+  addEventListener('hashchange', fromHash);
+
+  fit();
+  fromHash();
+}
+</script>
+</body>
+</html>

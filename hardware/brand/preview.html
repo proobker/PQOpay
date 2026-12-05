@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>pqopay logo</title>
+<style>
+  /* exact tokens from PQOpay app/ui/Theme.kt, used in the same roles as the app:
+     ink = text + solid fills (Pay button), green = links + "All synced", rust = warnings only */
+  :root{--paper:#F3F0E8;--ink:#15171A;--inkSoft:#5E5D58;--rule:#D5CFC1;--green:#0E5B43;--rust:#A8431B}
+  *{box-sizing:border-box}
+  body{margin:0;padding:48px;background:#DCD6C8;color:var(--ink);font-family:Roboto,"Segoe UI",system-ui,sans-serif}
+  h1{font:500 12px ui-monospace,Consolas,monospace;letter-spacing:.08em;color:var(--inkSoft);margin:0 0 16px}
+  section{background:var(--paper);border:1px solid var(--rule);border-radius:20px;padding:32px;margin-bottom:24px}
+  .row{display:flex;gap:32px;align-items:flex-end;flex-wrap:wrap}
+  .cap{font:12px ui-monospace,Consolas,monospace;color:var(--inkSoft);margin-top:8px;text-align:center}
+  .lock{display:flex;align-items:center;gap:18px}
+  .word{font-size:64px;font-weight:500;letter-spacing:-.03em;line-height:1}
+  .onink{background:var(--ink);border-radius:20px;padding:28px 32px}
+  .onink .word{color:var(--paper)}
+  .phone{width:300px;border:1px solid var(--ink);border-radius:22px;background:var(--paper);overflow:hidden}
+  .top{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--rule)}
+  .top span{font-size:17px;font-weight:500}
+  .top em{margin-left:auto;font:normal 12px ui-monospace,Consolas,monospace;color:var(--inkSoft)}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px}
+  .bal{padding:24px 18px 20px;border-bottom:1px solid var(--rule)}
+  .bal small{font:12px ui-monospace,Consolas,monospace;letter-spacing:.08em;color:var(--inkSoft)}
+  .bal div{font-size:44px;font-weight:500;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-top:6px}
+  .links{display:flex;gap:18px;padding:14px 18px;font-size:15px;font-weight:500;color:var(--green)}
+  .btns{display:flex;gap:10px;padding:0 18px 18px}
+  .btn{flex:1;padding:14px;border-radius:18px;text-align:center;font-weight:500;font-size:15px}
+  .pay{background:var(--ink);color:#fff}
+  .rcv{border:1px solid var(--ink)}
+  .sticker{width:220px;border:1px solid var(--ink);border-radius:14px;padding:16px;background:var(--paper);text-align:center}
+  .qr{width:150px;height:150px;margin:12px auto;border:1.5px dashed var(--rule);border-radius:8px;display:grid;place-items:center;font:12px ui-monospace,Consolas,monospace;color:var(--inkSoft)}
+  .sticker p{margin:0;font:12px ui-monospace,Consolas,monospace;color:var(--inkSoft)}
+</style></head><body>
+
+<h1>APP ICON</h1>
+<section class="row" style="background:#CFC8B8">
+  <div><img src="pqopay-icon.svg?v=7" width="192" alt=""><div class="cap">192</div></div>
+  <div><img src="pqopay-icon.svg?v=7" width="96" alt=""><div class="cap">96</div></div>
+  <div><img src="pqopay-icon.svg?v=7" width="48" alt=""><div class="cap">48</div></div>
+  <div><img src="pqopay-icon.svg?v=7" width="24" alt=""><div class="cap">24</div></div>
+  <div><img src="pqopay-icon-ink.svg?v=7" width="96" alt=""><div class="cap">ink</div></div>
+  <div><img src="pqopay-icon-ink.svg?v=7" width="48" alt=""><div class="cap">ink 48</div></div>
+</section>
+
+<h1>LOGO</h1>
+<section class="row" style="align-items:center">
+  <div class="lock"><img src="pqopay-mark.svg?v=7" height="76" alt=""><span class="word">pqopay</span></div>
+  <div class="lock onink"><img src="pqopay-icon-ink.svg?v=7" width="72" alt=""><span class="word" style="font-size:52px">pqopay</span></div>
+</section>
+
+<h1>IN USE</h1>
+<section class="row" style="align-items:flex-start">
+  <div class="phone">
+    <div class="top"><img src="pqopay-mark.svg?v=7" height="24" alt=""><span>pqopay</span><em><i class="dot"></i>All synced</em></div>
+    <div class="bal"><small>BALANCE</small><div>₹ 2,450.00</div></div>
+    <div class="links"><span>Add money</span><span>Sync</span></div>
+    <div class="btns"><div class="btn pay">Pay</div><div class="btn rcv">Receive</div></div>
+  </div>
+  <div class="sticker">
+    <div class="lock" style="justify-content:center;gap:8px"><img src="pqopay-mark.svg?v=7" height="22" alt=""><b style="font-weight:500;font-size:17px">pqopay</b></div>
+    <div class="qr">Wi-Fi QR</div>
+    <p>PQ RELAY · HUB 1<br>scan to sync offline payments</p>
+  </div>
+</section>
+</body></html>

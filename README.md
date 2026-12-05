@@ -20,7 +20,7 @@ ML-KEM-768 (FIPS 203) so the relays can't read them.
 | `sdk` | Android library: wallet, encrypted key storage, QR rendering, sealed server traffic |
 | `app` | Small Compose wallet built on the SDK |
 
-The relay firmware is developed separately. [docs/relay-protocol.md](docs/relay-protocol.md)
+The ESP32 relay hub firmware is in [hardware/](hardware/) (see its README). [docs/relay-protocol.md](docs/relay-protocol.md)
 describes what it has to implement.
 
 ## How a payment works
