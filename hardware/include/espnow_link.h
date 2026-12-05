@@ -62,10 +62,16 @@ class EspNowRadio {
 
   // Blocking send like RF24::write: true once the other hub's radio acknowledged the frame.
   bool write(const void* buf, uint8_t n) {
-    if (field) {  // pick up queued gateway beacons; lost it for 5 s -> phone hotspot hopped channel, search again
+    if (field) {  // pick up queued gateway beacons
       uint8_t d[32];
       while (uxQueueMessagesWaiting(espnow_link::rxq)) read(d);
-      if (millis() - last_heard > 5000) hunt();
+      // Searching restarts the AP and drops any phone that is uploading, so only do it after 30 s of
+      // silence (the gateway goes quiet for a few s while it POSTs) and after a last listen here.
+      if (millis() - last_heard > 30000) {
+        for (uint32_t t0 = millis(); millis() - last_heard > 30000 && millis() - t0 < 3000; delay(20))
+          while (uxQueueMessagesWaiting(espnow_link::rxq)) read(d);
+        if (millis() - last_heard > 30000) hunt();
+      }
     }
     for (int attempt = 0; attempt < 5; attempt++) {
       espnow_link::send_state = 0;
