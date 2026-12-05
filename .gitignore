@@ -10,3 +10,6 @@ captures/
 
 # server dev data (holds the issuer private key)
 server/data/
+
+# local settings and secrets
+.env

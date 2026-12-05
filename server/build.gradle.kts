@@ -35,3 +35,13 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 }
+
+// Server on an embedded PostgreSQL that keeps its data in server/data/pg.
+tasks.register<JavaExec>("runDev") {
+    group = "application"
+    description = "Runs the server against a local embedded PostgreSQL"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.pqopay.server.DevServerKt")
+    workingDir = projectDir
+    environment("PQO_DEV_PAYMENTS", "1")
+}

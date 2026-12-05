@@ -78,15 +78,52 @@ would work over it.
 Requires JDK 17 and the Android SDK.
 
 ```sh
-./gradlew test                                  # core + server tests
-PQO_DEV_PAYMENTS=1 ./gradlew :server:run         # server on :8080, fake card payments
-./gradlew :app:installDebug                     # emulator talks to 10.0.2.2:8080
-./gradlew :app:installDebug -PserverUrl=http://192.168.1.20:8080   # real device
+./gradlew test                    # core + server tests (server tests start their own PostgreSQL)
+./gradlew :server:runDev          # server on :8080 with a local PostgreSQL, fake payments
+```
+
+`runDev` starts an embedded PostgreSQL on port 54329, keeps its data in
+`server/data/pg`, and accepts fake `dev_` payment tokens. You don't need Docker for it.
+`PQO_DEV_PAYMENTS=1 ./gradlew :server:run` still works too, with an in-memory ledger
+that forgets everything on restart.
+
+Pointing the app at the server:
+
+```sh
+./gradlew :app:installDebug                                   # emulator -> 10.0.2.2:8080
+adb reverse tcp:8080 tcp:8080                                 # phone on USB...
+./gradlew :app:installDebug -PserverUrl=http://127.0.0.1:8080 # ...reaches the PC through the cable
+./gradlew :app:installDebug -PserverUrl=http://192.168.1.20:8080   # phone on the same WiFi
 ```
 
 On first run the server writes its issuer key to `server/data/issuer.seed` and its
 encryption key to `server/data/transport.seed`. Both are gitignored. Anyone holding the
 issuer seed can mint money.
+
+## Deploying
+
+The server needs PostgreSQL 14 or newer. Schema changes are applied automatically on
+startup (Flyway, `server/src/main/resources/db/migration`).
+
+| Variable | |
+|---|---|
+| `DATABASE_URL` | `jdbc:postgresql://host:5432/pqopay`. Without it the ledger is in memory |
+| `DATABASE_USER`, `DATABASE_PASSWORD` | Database login |
+| `PQO_DATA_DIR` | Where the issuer and encryption key seeds live (default `data`) |
+| `PQO_CURRENCY` | Default `NPR` |
+| `PQO_DEV_PAYMENTS` | `1` accepts fake payment tokens. Never set it on a real deployment |
+| `PORT` | Default `8080` |
+
+With Docker:
+
+```sh
+cp .env.example .env              # set DB_PASSWORD
+./gradlew :server:installDist
+docker compose up --build         # PostgreSQL 17 + server on :8080
+```
+
+Put it behind HTTPS (a reverse proxy such as Caddy or nginx) and build the app with
+`-PserverUrl=https://your-host`. Release builds refuse plain HTTP.
 
 ## Using the SDK
 
@@ -110,11 +147,12 @@ wallet.refresh()                                 // swap old or well-travelled b
 
 ## Not done yet
 
-- The ledger is in memory, so it needs a database before anything real goes through it.
 - Only a fake payment gateway exists so far (`DevPaymentGateway`).
 - There's no KYC at registration, and the cheat-recovery story above depends on it.
 - Withdrawing money back out to a bank isn't implemented.
 - The issuer key sits in a file. It belongs in an HSM.
+- Double spends are recorded and the account frozen, but paying back the person who lost
+  out is still a manual job (see the `double_spends` table).
 - The link from phone to relay isn't decided yet. The SDK hands out sealed packets
   (`relayPacket()`), but nothing in the app sends them anywhere.
 - Offline expiry checks use the phone's clock. The server re-checks hop timestamps, but

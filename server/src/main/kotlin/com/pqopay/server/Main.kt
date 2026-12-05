@@ -10,7 +10,10 @@ import java.io.File
 
 private val log = LoggerFactory.getLogger("pqopay")
 
-fun main() {
+fun main() = runServer(openStore())
+
+/** Starts the API on PORT (default 8080) over [store]. Blocks until shutdown. */
+fun runServer(store: LedgerStore) {
     val port = System.getenv("PORT")?.toInt() ?: 8080
     val dataDir = File(System.getenv("PQO_DATA_DIR") ?: "data").apply { mkdirs() }
     val currency = System.getenv("PQO_CURRENCY") ?: "NPR"
@@ -18,7 +21,6 @@ fun main() {
 
     val issuer = loadIssuerKey(File(dataDir, "issuer.seed"))
     val transport = loadTransportKey(File(dataDir, "transport.seed"))
-    val store = openStore()
     val ledger = Ledger(issuer, currency, store)
     val gateway: PaymentGateway = if (devPayments) {
         log.warn("PQO_DEV_PAYMENTS=1: accepting fake dev_ payment tokens")

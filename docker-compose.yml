@@ -1,0 +1,45 @@
+# Local and single-host deployment: PostgreSQL plus the PQOpay server.
+#
+#   ./gradlew :server:installDist
+#   docker compose up --build
+#
+# Settings come from .env (see .env.example).
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pqopay
+      POSTGRES_USER: pqopay
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pqopay -d pqopay"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  server:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/pqopay
+      DATABASE_USER: pqopay
+      DATABASE_PASSWORD: ${DB_PASSWORD}
+      PQO_CURRENCY: ${PQO_CURRENCY:-NPR}
+      PQO_DEV_PAYMENTS: ${PQO_DEV_PAYMENTS:-0}
+    volumes:
+      - keys:/data
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:
+  keys:
