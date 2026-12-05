@@ -137,7 +137,14 @@ fun Application.pqoPayApi(ledger: Ledger, transport: KemKey, gateway: PaymentGat
         // behalf; the batch signature inside is what authenticates it either way.
         post("/v1/sync") {
             val (batch, account) = call.receiveBatch(ledger, transport, Sealed.SYNC_REQUEST)
-            call.respondSealed(account, ingestAll(ledger, batch))
+            val result = ingestAll(ledger, batch)
+            syncLog.info(
+                "sync {} via {}: {} bond(s), {} new, {} known, {} rejected, {} double spent (signed {}s ago)",
+                account.id.toHex().take(8), call.request.headers["User-Agent"]?.take(40) ?: "?",
+                batch.chains.size, result.accepted, result.alreadyKnown, result.rejected.size, result.doubleSpends.size,
+                now() - batch.createdAt,
+            )
+            call.respondSealed(account, result)
         }
 
         // Sync, then swap everything the account holds for fresh bonds. Used for expiring
@@ -153,6 +160,8 @@ fun Application.pqoPayApi(ledger: Ledger, transport: KemKey, gateway: PaymentGat
         }
     }
 }
+
+private val syncLog = org.slf4j.LoggerFactory.getLogger("pqopay.sync")
 
 /** Rs 1,00,000 per load. */
 private const val MAX_LOAD = 10_000_000L
