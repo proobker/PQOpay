@@ -5,6 +5,7 @@ import com.pqopay.core.BondChain
 import com.pqopay.core.RequestAuth
 import com.pqopay.core.Sealed
 import com.pqopay.core.SyncBatch
+import com.pqopay.core.SyncReceipt
 import com.pqopay.core.TransportKey
 import com.pqopay.core.crypto.KemKey
 import com.pqopay.core.crypto.MlDsa
@@ -39,6 +40,8 @@ private class Smoke(private val base: String) {
     private class Wallet(val key: SigningKey = MlDsa.generate(), val kem: KemKey = KemKey.generate())
 
     private lateinit var transportKey: ByteArray
+    private var lastReceipt: String? = null
+    private var lastPacket: ByteArray? = null
 
     fun run() {
         val issuer = json.decodeFromString<IssuerResponse>(http("GET", "/v1/issuer").second.decodeToString())
@@ -71,6 +74,11 @@ private class Smoke(private val base: String) {
         val synced = sync(bob, listOf(toBob))
         check(synced.accepted == 1) { "bob's sync accepted ${synced.accepted}, expected 1" }
         step("bob synced through the relay path: accepted ${synced.accepted}")
+
+        val receipt = SyncReceipt.decode(Base64.getUrlDecoder().decode(checkNotNull(lastReceipt) { "no Pqo-Receipt header (server not redeployed?)" }))
+        check(receipt.verify(b64d.decode(issuer.publicKey))) { "receipt signature doesn't verify" }
+        check(receipt.packetHash == SyncReceipt.packetHash(lastPacket!!) && receipt.account == bob.key.id) { "receipt is for another packet" }
+        step("signed receipt for relays: issuer signature ok, matches bob's packet, ${receipt.accepted} accepted")
 
         val toCarol = bond.transferTo(alice.key, carol.key.id, now())
         val cheat = sync(carol, listOf(toCarol))
@@ -114,7 +122,9 @@ private class Smoke(private val base: String) {
         SealedBox.seal(transportKey, SyncBatch.create(w.key, chains, now()).encode(), context)
 
     private fun sync(w: Wallet, chains: List<BondChain>): SyncResponse {
-        val reply = http("POST", "/v1/sync", batch(w, chains, Sealed.SYNC_REQUEST), mapOf("Content-Type" to Sealed.CONTENT_TYPE))
+        val packet = batch(w, chains, Sealed.SYNC_REQUEST)
+        lastPacket = packet
+        val reply = http("POST", "/v1/sync", packet, mapOf("Content-Type" to Sealed.CONTENT_TYPE))
         return json.decodeFromString(open(w, expect200("sync", reply)))
     }
 
@@ -141,6 +151,7 @@ private class Smoke(private val base: String) {
             conn.outputStream.use { it.write(body) }
         }
         val status = conn.responseCode
+        lastReceipt = conn.getHeaderField(RECEIPT_HEADER)
         val bytes = (if (status in 200..299) conn.inputStream else conn.errorStream)?.use { it.readBytes() } ?: ByteArray(0)
         return status to bytes
     }
