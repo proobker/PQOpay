@@ -161,7 +161,9 @@ private fun CyclingQr(frames: List<String>) {
     var index by remember { mutableIntStateOf(0) }
     LaunchedEffect(bitmaps) {
         while (true) {
-            delay(FRAME_MS)
+            // A fixed beat can fall into step with the scanner's own and skip the same
+            // frame every cycle; a little jitter makes every frame show up eventually.
+            delay(FRAME_MS + kotlin.random.Random.nextLong(FRAME_JITTER_MS))
             index = (index + 1) % bitmaps.size
         }
     }
@@ -182,3 +184,4 @@ private fun CyclingQr(frames: List<String>) {
 }
 
 private const val FRAME_MS = 180L
+private const val FRAME_JITTER_MS = 140L

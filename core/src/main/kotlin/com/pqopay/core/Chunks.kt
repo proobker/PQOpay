@@ -15,10 +15,12 @@ object Chunks {
     const val MAX_FRAMES = 0xffff
 
     fun split(payload: ByteArray, maxFrameSize: Int, transferId: Long): List<ByteArray> {
-        val dataSize = maxFrameSize - HEADER_SIZE
-        require(dataSize > 0) { "frame size too small" }
-        val total = maxOf(1, (payload.size + dataSize - 1) / dataSize)
+        val maxData = maxFrameSize - HEADER_SIZE
+        require(maxData > 0) { "frame size too small" }
+        val total = maxOf(1, (payload.size + maxData - 1) / maxData)
         require(total <= MAX_FRAMES) { "payload too large" }
+        // Same-sized frames give same-sized QR codes, so no one frame is harder to read.
+        val dataSize = maxOf(1, (payload.size + total - 1) / total)
         return List(total) { i ->
             val from = i * dataSize
             val to = minOf(payload.size, from + dataSize)
