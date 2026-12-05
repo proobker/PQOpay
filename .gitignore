@@ -14,5 +14,6 @@ server/data/
 # local settings and secrets
 .env
 
-#demo material files
-demo/
+# demo: build output and the local recording script
+demo/build/
+demo/record.sh
