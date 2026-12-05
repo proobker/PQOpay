@@ -3,23 +3,33 @@ package com.pqopay.app
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.pqopay.app.ui.formatMoney
+import com.pqopay.core.BondChain
 import com.pqopay.core.PaymentRequest
 import com.pqopay.sdk.OutgoingPayment
 import com.pqopay.sdk.PqoPay
 import com.pqopay.sdk.PqoPayConfig
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+/** Bonds of one denomination, for the home screen ledger. */
+data class BondGroup(val amount: Long, val count: Int, val daysLeft: Int)
+
 data class WalletUi(
     val ready: Boolean = false,
+    val setupFailed: Boolean = false,
     val balance: Long = 0,
-    val currency: String = "USD",
-    val bondCount: Int = 0,
+    val currency: String = "NPR",
+    val groups: List<BondGroup> = emptyList(),
     val pendingSync: Int = 0,
-    val busy: Boolean = false,
+    val expiringSoon: Int = 0,
+    val worn: Int = 0,
+    val busy: String? = null,
     val message: String? = null,
 )
 
@@ -31,89 +41,106 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     val accountId: String get() = wallet.accountId.toHex()
 
+    private var messageJob: Job? = null
+
     init {
+        setUp()
+    }
+
+    fun setUp() {
         viewModelScope.launch {
-            if (!wallet.isSetUp) run("Setting up") {
-                wallet.setUp()
-                _ui.update { it.copy(message = null) }
+            if (!wallet.isSetUp) {
+                val ok = work("Connecting") { wallet.setUp(); null }
+                _ui.update { it.copy(setupFailed = !ok) }
             }
             refreshUi()
         }
     }
 
     // There's no card form yet; the dev server accepts any "dev_" token.
-    fun load(amount: Long) = launch("Loading") {
+    fun load(amount: Long) = action("Adding money") {
         wallet.load(amount, "dev_" + UUID.randomUUID())
-        "Loaded ${formatMoney(amount, wallet.currency)}"
+        "Added ${money(amount)}"
     }
 
-    fun sync() = launch("Syncing") {
+    fun sync() = action("Syncing") {
         val r = wallet.sync()
-        buildString {
-            append("Synced ${r.accepted} bonds")
-            if (r.doubleSpends.isNotEmpty()) append(", ${r.doubleSpends.size} double spends flagged")
+        when {
+            r.doubleSpends.isNotEmpty() -> "Synced. ${r.doubleSpends.size} bond(s) were spent twice by the sender"
+            r.accepted == 0 -> "Already up to date"
+            else -> "Synced ${r.accepted} bond(s)"
         }
     }
 
-    fun refresh() = launch("Refreshing") {
-        "Swapped for ${formatMoney(wallet.refresh(), wallet.currency)} in fresh bonds"
+    fun refresh() = action("Swapping bonds") {
+        "Swapped for ${money(wallet.refresh())} in new bonds"
     }
 
     fun request(amount: Long): PaymentRequest = wallet.requestPayment(amount)
 
-    suspend fun pay(qrText: String): OutgoingPayment {
-        val result = wallet.pay(PaymentRequest.fromQrText(qrText))
-        refreshUi()
-        return result
-    }
+    suspend fun pay(request: PaymentRequest): OutgoingPayment = wallet.pay(request).also { refreshUi() }
 
     suspend fun lastPayment() = wallet.lastPayment()
 
-    suspend fun receive(payload: ByteArray): Long {
-        val amount = wallet.receive(payload)
-        refreshUi()
-        return amount
-    }
+    suspend fun receive(payload: ByteArray): Long = wallet.receive(payload).also { refreshUi() }
 
-    fun clearMessage() = _ui.update { it.copy(message = null) }
+    fun money(minor: Long) = formatMoney(minor, wallet.currency)
 
-    private fun launch(label: String, block: suspend () -> String) {
+    private fun action(label: String, block: suspend () -> String?) {
         viewModelScope.launch {
-            run(label) { _ui.update { it.copy(message = block()) } }
+            work(label, block)
             refreshUi()
         }
     }
 
-    private suspend fun run(label: String, block: suspend () -> Unit) {
-        _ui.update { it.copy(busy = true, message = "$label…") }
-        try {
-            block()
-        } catch (e: Exception) {
-            _ui.update { it.copy(message = e.message ?: e.javaClass.simpleName) }
-        } finally {
-            _ui.update { it.copy(busy = false) }
+    /** Runs [block] under a busy label, then briefly shows its result or error. */
+    private suspend fun work(label: String, block: suspend () -> String?): Boolean {
+        _ui.update { it.copy(busy = label) }
+        val result = runCatching { block() }
+        _ui.update { it.copy(busy = null) }
+        flash(result.fold({ it }, { friendly(it) }))
+        return result.isSuccess
+    }
+
+    private fun flash(text: String?) {
+        messageJob?.cancel()
+        _ui.update { it.copy(message = text) }
+        if (text != null) {
+            messageJob = viewModelScope.launch {
+                delay(4_000)
+                _ui.update { it.copy(message = null) }
+            }
         }
     }
 
     private suspend fun refreshUi() {
+        val now = System.currentTimeMillis() / 1000
+        val bonds = wallet.bonds()
+        val groups = bonds.groupBy { it.amount }
+            .map { (amount, list) -> BondGroup(amount, list.size, daysLeft(list.minOf { it.bond.expiresAt }, now)) }
+            .sortedByDescending { it.amount }
         _ui.update {
             it.copy(
                 ready = wallet.isSetUp,
-                balance = wallet.balance(),
+                balance = bonds.sumOf { b -> b.amount },
                 currency = wallet.currency,
-                bondCount = wallet.bonds().size,
+                groups = groups,
                 pendingSync = wallet.pendingSyncCount(),
+                expiringSoon = bonds.count { b -> b.bond.expiresAt - now < 5 * DAY },
+                worn = bonds.count { b -> b.hops.size >= BondChain.MAX_HOPS },
             )
         }
     }
+
+    private fun daysLeft(expiresAt: Long, now: Long) = ((expiresAt - now + DAY / 2) / DAY).toInt().coerceAtLeast(0)
+
+    private companion object {
+        const val DAY = 86_400L
+    }
 }
 
-fun formatMoney(minor: Long, currency: String) = "%s %d.%02d".format(currency, minor / 100, minor % 100)
-
-/** "12.5" -> 1250. Returns null for anything that isn't a positive amount. */
-fun parseMoney(text: String): Long? {
-    val m = Regex("""(\d{1,9})(?:\.(\d{1,2}))?""").matchEntire(text.trim()) ?: return null
-    val whole = m.groupValues[1].toLong()
-    val cents = m.groupValues[2].padEnd(2, '0').toLong()
-    return (whole * 100 + cents).takeIf { it > 0 }
+fun friendly(e: Throwable): String = when (e) {
+    is java.net.ConnectException, is java.net.SocketTimeoutException, is java.net.UnknownHostException ->
+        "Can't reach the server"
+    else -> e.message ?: "Something went wrong"
 }

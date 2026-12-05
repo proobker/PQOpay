@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.google.zxing.BarcodeFormat
+import com.pqopay.app.ui.Ink
 import com.journeyapps.barcodescanner.DecoratedBarcodeView
 import com.journeyapps.barcodescanner.DefaultDecoderFactory
 
@@ -34,7 +36,9 @@ fun QrScanner(modifier: Modifier = Modifier, onText: (String) -> Unit) {
     LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
 
     if (!granted) {
-        Box(modifier, contentAlignment = Alignment.Center) { Text("Camera permission is needed to scan") }
+        Box(modifier.background(Ink.paperDeep), contentAlignment = Alignment.Center) {
+            Text("Allow camera access to scan", color = Ink.inkSoft)
+        }
         return
     }
 
@@ -43,6 +47,8 @@ fun QrScanner(modifier: Modifier = Modifier, onText: (String) -> Unit) {
         DecoratedBarcodeView(context).apply {
             barcodeView.decoderFactory = DefaultDecoderFactory(listOf(BarcodeFormat.QR_CODE))
             setStatusText("")
+            viewFinder.setMaskColor(android.graphics.Color.TRANSPARENT)
+            viewFinder.setLaserVisibility(false)
             decodeContinuous { result -> result.text?.let { latest(it) } }
         }
     }
