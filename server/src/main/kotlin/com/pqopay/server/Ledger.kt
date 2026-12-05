@@ -9,9 +9,7 @@ import com.pqopay.core.TransportKey
 import com.pqopay.core.crypto.Sha3
 import com.pqopay.core.crypto.SigningKey
 
-class Account(val id: Bytes, val publicKey: ByteArray, val kemPublicKey: ByteArray) {
-    var frozen = false
-}
+class Account(val id: Bytes, val publicKey: ByteArray, val kemPublicKey: ByteArray, val frozen: Boolean = false)
 
 /** Someone signed the same bond over to two different people. */
 data class DoubleSpend(val cheater: Bytes, val bondId: Bytes, val hopIndex: Int, val detectedAt: Long)
@@ -23,9 +21,11 @@ sealed interface IngestResult {
     data class Conflict(val spend: DoubleSpend) : IngestResult
 }
 
+class DuplicatePaymentException : PaymentFailedException("payment already used")
+
 /**
- * The issuer's view of every bond. Kept in memory for now; everything goes through the
- * synchronized methods below so swapping in a database later is a contained change.
+ * The issuer's view of every bond. The rules live here; [LedgerStore] only stores rows,
+ * and every method runs as one store transaction.
  *
  * Policy on double spends: whichever chain reaches us first is the real one. The other
  * recipient is owed the value, and the account that signed both handovers is frozen so
@@ -35,93 +35,86 @@ sealed interface IngestResult {
 class Ledger(
     private val issuer: SigningKey,
     val currency: String,
+    private val store: LedgerStore = InMemoryStore(),
     private val clock: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
-    private class BondRecord(var chain: BondChain, var retired: Boolean = false)
-
-    private val accounts = HashMap<Bytes, Account>()
-    private val bonds = HashMap<Bytes, BondRecord>()
-    private val doubleSpends = ArrayList<DoubleSpend>()
-
     val issuerPublicKey: ByteArray get() = issuer.publicKey
 
     fun signTransportKey(transportPublicKey: ByteArray) = TransportKey.sign(issuer, transportPublicKey)
 
-    @Synchronized
-    fun register(publicKey: ByteArray, kemPublicKey: ByteArray): Account {
+    fun register(publicKey: ByteArray, kemPublicKey: ByteArray): Account = store.tx {
         val id = Sha3.hash(publicKey)
-        accounts[id]?.let {
-            check(it.kemPublicKey.contentEquals(kemPublicKey)) { "account already registered with another encryption key" }
-            return it
-        }
-        return Account(id, publicKey.copyOf(), kemPublicKey.copyOf()).also { accounts[id] = it }
+        val existing = account(id) ?: insertAccount(Account(id, publicKey.copyOf(), kemPublicKey.copyOf()))
+        check(existing.kemPublicKey.contentEquals(kemPublicKey)) { "account already registered with another encryption key" }
+        existing
     }
 
-    @Synchronized
-    fun account(id: Bytes): Account? = accounts[id]
+    fun account(id: Bytes): Account? = store.tx { account(id) }
 
-    @Synchronized
-    fun doubleSpends(): List<DoubleSpend> = doubleSpends.toList()
+    fun doubleSpends(): List<DoubleSpend> = store.tx { doubleSpends() }
 
-    /** Mints bonds for money that has already been collected. */
-    @Synchronized
-    fun mint(account: Account, amount: Long): List<BondChain> {
+    /**
+     * Records money collected under [paymentRef] and mints bonds for it. A payment
+     * reference can only ever be used once.
+     */
+    fun load(accountId: Bytes, amount: Long, paymentRef: String): List<BondChain> = store.tx {
+        val account = account(accountId) ?: error("unknown account")
         check(!account.frozen) { "account is frozen" }
-        val now = clock()
-        return Denominations.split(amount).map { value ->
-            BondChain(Bond.mint(issuer, account.id, value, currency, now)).also {
-                bonds[it.id] = BondRecord(it)
-            }
-        }
+        if (!insertLoad(accountId, amount, currency, paymentRef)) throw DuplicatePaymentException()
+        mint(accountId, amount)
     }
 
-    @Synchronized
     fun ingest(chain: BondChain): IngestResult {
         try {
             chain.verifyStructure(issuer.publicKey)
         } catch (e: InvalidBondException) {
             return IngestResult.Rejected(e.message ?: "invalid bond")
         }
-        val record = bonds[chain.id] ?: return IngestResult.Rejected("unknown bond")
-        val known = record.chain
+        return store.tx {
+            val record = lockBond(chain.id) ?: return@tx IngestResult.Rejected("unknown bond")
+            val known = record.chain
 
-        known.forkPoint(chain)?.let { return conflict(known, it) }
+            known.forkPoint(chain)?.let { return@tx conflict(known, it) }
 
-        if (chain.hops.size <= known.hops.size) return IngestResult.AlreadyKnown
+            if (chain.hops.size <= known.hops.size) return@tx IngestResult.AlreadyKnown
 
-        // The chain extends what we have. If the bond was already cashed in by its owner
-        // at that point, then the owner also spent it offline.
-        if (record.retired) return conflict(chain, known.hops.size)
+            // The chain extends what we have. If the bond was already cashed in by its owner
+            // at that point, then the owner also spent it offline.
+            if (record.retired) return@tx conflict(chain, known.hops.size)
 
-        record.chain = chain
-        return IngestResult.Accepted
+            updateChain(chain)
+            IngestResult.Accepted
+        }
     }
 
     /**
      * Cashes in every live bond the account holds (including expired ones and ones at the
      * hop limit) and mints fresh bonds for the same total.
      */
-    @Synchronized
-    fun refresh(account: Account): List<BondChain> {
+    fun refresh(accountId: Bytes): List<BondChain> = store.tx {
+        val account = account(accountId) ?: error("unknown account")
         check(!account.frozen) { "account is frozen" }
-        val held = bonds.values.filter { !it.retired && it.chain.owner == account.id }
-        val total = held.sumOf { it.chain.amount }
-        if (total == 0L) return emptyList()
-        held.forEach { it.retired = true }
-        return mint(account, total)
+        val held = lockLiveBondsOwnedBy(accountId)
+        val total = held.sumOf { it.amount }
+        if (total == 0L) return@tx emptyList()
+        retire(held.map { it.id }, clock())
+        mint(accountId, total)
     }
 
-    @Synchronized
-    fun heldBy(account: Bytes): List<BondChain> =
-        bonds.values.filter { !it.retired && it.chain.owner == account }.map { it.chain }
+    fun heldBy(owner: Bytes): List<BondChain> = store.tx { lockLiveBondsOwnedBy(owner) }
 
-    private fun conflict(chain: BondChain, hopIndex: Int): IngestResult.Conflict {
+    private fun LedgerTx.mint(owner: Bytes, amount: Long): List<BondChain> {
+        val now = clock()
+        return Denominations.split(amount).map { value ->
+            BondChain(Bond.mint(issuer, owner, value, currency, now)).also { insertBond(it, owner) }
+        }
+    }
+
+    private fun LedgerTx.conflict(chain: BondChain, hopIndex: Int): IngestResult.Conflict {
         val cheater = if (hopIndex < chain.hops.size) chain.hops[hopIndex].from else chain.bond.owner
         val spend = DoubleSpend(cheater, chain.id, hopIndex, clock())
-        if (doubleSpends.none { it.bondId == spend.bondId && it.hopIndex == spend.hopIndex }) {
-            doubleSpends += spend
-        }
-        accounts[cheater]?.frozen = true
+        recordDoubleSpend(spend, chain)
+        freeze(cheater)
         return IngestResult.Conflict(spend)
     }
 }

@@ -20,8 +20,14 @@ dependencies {
     implementation(libs.ktor.server.status.pages)
     implementation(libs.ktor.serialization.json)
     implementation(libs.logback)
+    implementation(libs.postgres.jdbc)
+    implementation(libs.hikari)
+    implementation(libs.flyway.core)
+    runtimeOnly(libs.flyway.postgres)
 
     testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.embedded.postgres)
+    testRuntimeOnly(libs.flyway.postgres)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.launcher)
 }

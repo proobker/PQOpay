@@ -125,8 +125,8 @@ fun Application.pqoPayApi(ledger: Ledger, transport: KemKey, gateway: PaymentGat
             val req = json.decodeFromString<LoadRequest>(transport.open(sealed, Sealed.LOAD_REQUEST).decodeToString())
             if (req.amount <= 0 || req.amount > MAX_LOAD) throw ApiException(HttpStatusCode.BadRequest, "amount out of range")
             if (account.frozen) throw ApiException(HttpStatusCode.Forbidden, "account is frozen")
-            gateway.capture(req.paymentToken, req.amount, ledger.currency)
-            call.respondSealed(account, BondsResponse(ledger.mint(account, req.amount).map { b64.encodeToString(it.encode()) }))
+            val ref = gateway.capture(req.paymentToken, req.amount, ledger.currency)
+            call.respondSealed(account, BondsResponse(ledger.load(account.id, req.amount, ref).map { b64.encodeToString(it.encode()) }))
         }
 
         // A sealed SyncBatch. Phones post here directly and relays post here on their
@@ -144,7 +144,7 @@ fun Application.pqoPayApi(ledger: Ledger, transport: KemKey, gateway: PaymentGat
                 throw ApiException(HttpStatusCode.Unauthorized, "stale request")
             }
             ingestAll(ledger, batch)
-            call.respondSealed(account, BondsResponse(ledger.refresh(account).map { b64.encodeToString(it.encode()) }))
+            call.respondSealed(account, BondsResponse(ledger.refresh(account.id).map { b64.encodeToString(it.encode()) }))
         }
     }
 }

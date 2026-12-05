@@ -51,7 +51,7 @@ class ApiTest {
     fun `register, load, pay offline, sync - all sealed`() = testApplication {
         val issuer = MlDsa.generate()
         val transport = KemKey.generate()
-        val ledger = Ledger(issuer, "USD")
+        val ledger = Ledger(issuer, "USD", InMemoryStore())
         application { pqoPayApi(ledger, transport, DevPaymentGateway()) }
 
         val info = Json.decodeFromString<IssuerResponse>(client.get("/v1/issuer").bodyAsText())
@@ -86,7 +86,7 @@ class ApiTest {
 
     @Test
     fun `unsealed or mislabelled bodies are refused`() = testApplication {
-        val ledger = Ledger(MlDsa.generate(), "USD")
+        val ledger = Ledger(MlDsa.generate(), "USD", InMemoryStore())
         val transport = KemKey.generate()
         application { pqoPayApi(ledger, transport, DevPaymentGateway()) }
         val bob = Wallet()
@@ -101,7 +101,7 @@ class ApiTest {
 
     @Test
     fun `registration needs the encryption key signed by the account key`() = testApplication {
-        application { pqoPayApi(Ledger(MlDsa.generate(), "USD"), KemKey.generate(), DevPaymentGateway()) }
+        application { pqoPayApi(Ledger(MlDsa.generate(), "USD", InMemoryStore()), KemKey.generate(), DevPaymentGateway()) }
         val w = Wallet()
         val other = KemKey.generate()
         val r = client.post("/v1/accounts") {

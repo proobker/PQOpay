@@ -18,7 +18,8 @@ fun main() {
 
     val issuer = loadIssuerKey(File(dataDir, "issuer.seed"))
     val transport = loadTransportKey(File(dataDir, "transport.seed"))
-    val ledger = Ledger(issuer, currency)
+    val store = openStore()
+    val ledger = Ledger(issuer, currency, store)
     val gateway: PaymentGateway = if (devPayments) {
         log.warn("PQO_DEV_PAYMENTS=1: accepting fake dev_ payment tokens")
         DevPaymentGateway()
@@ -45,4 +46,18 @@ private fun loadIssuerKey(file: File): SigningKey {
 private fun loadTransportKey(file: File): KemKey {
     if (file.exists()) return KemKey(file.readBytes())
     return KemKey.generate().also { file.writeBytes(it.seedBytes()) }
+}
+
+/**
+ * PostgreSQL when DATABASE_URL is set (jdbc:postgresql://host:5432/pqopay), otherwise an
+ * in-memory store that forgets everything on restart.
+ */
+private fun openStore(): LedgerStore {
+    val url = System.getenv("DATABASE_URL")
+    if (url.isNullOrBlank()) {
+        log.warn("DATABASE_URL not set: using an in-memory ledger, nothing will be kept")
+        return InMemoryStore()
+    }
+    log.info("using PostgreSQL at {}", url.substringBefore('?'))
+    return PostgresStore.connect(url, System.getenv("DATABASE_USER"), System.getenv("DATABASE_PASSWORD"))
 }
