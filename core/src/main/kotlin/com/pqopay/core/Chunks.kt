@@ -3,9 +3,9 @@ package com.pqopay.core
 import java.util.Base64
 
 /**
- * Splits a payload into numbered frames and puts it back together. Used twice: for the
- * animated QR between phones, and for BLE / ESP-NOW between a phone and the relays (the
- * layout is written up for the relay firmware in docs/relay-protocol.md).
+ * Splits a payload into numbered frames and puts it back together. Used for the animated
+ * QR between phones; any link to a relay that has a small packet size can reuse it (see
+ * docs/relay-protocol.md).
  *
  * Frame: magic(1) transferId(4) index(2) total(2) data(...)
  */

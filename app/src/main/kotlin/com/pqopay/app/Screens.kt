@@ -1,9 +1,5 @@
 package com.pqopay.app
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,9 +43,6 @@ import kotlinx.coroutines.launch
 fun HomeScreen(vm: WalletViewModel, onReceive: () -> Unit, onPay: () -> Unit) {
     val ui by vm.ui.collectAsState()
     var loadText by remember { mutableStateOf("") }
-    val askBluetooth = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.all { it }) vm.sendToRelay()
-    }
 
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("PQOpay", style = MaterialTheme.typography.headlineSmall)
@@ -86,9 +79,6 @@ fun HomeScreen(vm: WalletViewModel, onReceive: () -> Unit, onPay: () -> Unit) {
             OutlinedButton(onClick = vm::sync, enabled = !ui.busy) { Text("Sync") }
             OutlinedButton(onClick = vm::refresh, enabled = !ui.busy) { Text("Refresh bonds") }
         }
-
-        Text("No internet?", style = MaterialTheme.typography.titleSmall)
-        OutlinedButton(onClick = { askBluetooth.launch(BLUETOOTH_PERMISSIONS) }, enabled = !ui.busy && ui.pendingSync > 0) { Text("Send via nearby relay") }
     }
 }
 
@@ -202,7 +192,3 @@ private fun AnimatedQr(frames: List<String>) {
 }
 
 private const val FRAME_MS = 180L
-
-private val BLUETOOTH_PERMISSIONS =
-    if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-    else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)

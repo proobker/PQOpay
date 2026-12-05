@@ -7,7 +7,6 @@ import com.pqopay.core.PaymentRequest
 import com.pqopay.sdk.OutgoingPayment
 import com.pqopay.sdk.PqoPay
 import com.pqopay.sdk.PqoPayConfig
-import com.pqopay.sdk.RelayUploader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -26,7 +25,6 @@ data class WalletUi(
 
 class WalletViewModel(app: Application) : AndroidViewModel(app) {
     private val wallet = PqoPay.get(app, PqoPayConfig(BuildConfig.SERVER_URL))
-    private val relay = RelayUploader(app)
 
     private val _ui = MutableStateFlow(WalletUi())
     val ui: StateFlow<WalletUi> = _ui
@@ -59,12 +57,6 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh() = launch("Refreshing") {
         "Swapped for ${formatMoney(wallet.refresh(), wallet.currency)} in fresh bonds"
-    }
-
-    fun sendToRelay() = launch("Looking for a relay") {
-        val packet = wallet.relayPacket() ?: return@launch "Nothing to send"
-        relay.upload(packet)
-        "Handed ${packet.size / 1024} KB to a relay"
     }
 
     fun request(amount: Long): PaymentRequest = wallet.requestPayment(amount)
