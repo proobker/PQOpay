@@ -1,25 +1,42 @@
 # Relay protocol
 
-What a phone expects from a relay node, and what the server expects from the relay.
-The relay never needs to understand the packets. They are signed sync batches, and the
-server checks the signature, so a relay only has to move bytes.
+What a relay node has to do with the packets phones give it. How the phone hands a
+packet to the relay (WiFi, wired, anything else) is up to the relay side. The app no
+longer uses Bluetooth.
 
-## BLE (phone -> relay)
+## The packet
 
-The relay advertises a GATT service, and phones scan for it by UUID.
+A packet is the output of `PqoPay.relayPacket()`: a signed sync report, sealed with
+ML-KEM-768 + X25519 to the server's key. A relay can't read it, and the server rejects
+anything that has been altered, so a relay only needs to move the bytes as they are.
 
-| | UUID |
-|---|---|
-| Service | `6b1f0001-5a3c-4c8e-9a0e-51d0a7c1f2b4` |
-| Packet characteristic (write with response) | `6b1f0002-5a3c-4c8e-9a0e-51d0a7c1f2b4` |
+Packets are a few KB per bond moved. The SDK caps a report at 500 bonds, so in practice
+expect up to ~100 KB.
 
-The phone requests an MTU of 247 and writes frames of up to `MTU - 3` bytes, one write
-per frame. It waits for each write response before sending the next frame.
+## Uplink (relay -> server)
 
-## Frame layout
+```
+POST {server}/v1/sync
+Content-Type: application/x-pqo-sealed
 
-The same layout is used for the animated QR between phones (`core/.../Chunks.kt`).
-All integers are big-endian.
+<packet bytes>
+```
+
+- `200`: done; the relay can delete the packet. The response body is sealed to the
+  phone's key and is of no use to the relay.
+- `400` / `401`: the packet is malformed, doesn't decrypt, or isn't signed by a known
+  account. Delete it, because retrying won't help.
+- Anything else, or no connection: keep the packet and retry later.
+
+The server ignores anything it has already seen, so sending the same packet twice is
+harmless. That also means relays passing packets to each other don't have to worry
+about duplicates.
+
+## Splitting packets (optional)
+
+If the phone-to-relay link or the relay-to-relay link has a small packet size, the frame
+layout used for the animated QR codes (`core/.../Chunks.kt`) can be reused. All integers
+are big-endian.
 
 | Offset | Size | Field |
 |---|---|---|
@@ -30,25 +47,4 @@ All integers are big-endian.
 | 9 | n | data |
 
 To rebuild a packet, collect all frames for one transfer id and concatenate their data
-in index order. Frames can repeat. A transfer that stalls (no new frame for roughly 30 s)
-can be dropped, and the phone will send it again later.
-
-Packets are a few KB per bond moved, and the SDK caps a batch at 500 bonds. In practice,
-expect up to ~100 KB.
-
-## Uplink (relay -> server)
-
-```
-POST {server}/v1/sync
-Content-Type: application/octet-stream
-
-<reassembled packet bytes>
-```
-
-- `200`: done; the relay can delete the packet.
-- `400` / `401`: the packet is malformed or not signed by a known account. Delete it, because retrying won't help.
-- Anything else, or no connection: keep the packet and retry later.
-
-The server ignores anything it has already seen, so sending the same packet twice is
-harmless. When a relay has no uplink and passes packets to other relays, it can
-deduplicate by transfer id. That's an optimisation only; correctness doesn't depend on it.
+in index order.
