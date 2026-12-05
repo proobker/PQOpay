@@ -97,7 +97,7 @@ class PqoPay private constructor(
     /** Pays real money in through the server and stores the minted bonds. */
     suspend fun load(amount: Long, paymentToken: String): Long = lock.withLock {
         val issuer = issuerKey()
-        val minted = api.load(key, kem, transportKey(), amount, paymentToken)
+        val minted = online { api.load(key, kem, transportKey(), amount, paymentToken) }
         minted.forEach { it.verify(issuer, nowSeconds()) }
         minted.forEach { addHeld(it) }
         save()
@@ -159,26 +159,31 @@ class PqoPay private constructor(
     /** Reports everything that moved offline. Bonds stay queued until the server has them. */
     suspend fun sync(): SyncSummary = lock.withLock {
         if (state.unsynced.isEmpty()) return@withLock SyncSummary(0, emptyList(), emptyList())
-        val result = api.sync(kem, sealedBatch(state.unsynced.values.toList(), Sealed.SYNC_REQUEST))
+        val result = online { api.sync(kem, sealedBatch(state.unsynced.values.toList(), Sealed.SYNC_REQUEST)) }
         state.unsynced.clear()
         save()
         SyncSummary(result.accepted, result.rejected, result.doubleSpends)
     }
 
     /**
-     * Swaps every bond in the wallet for freshly minted ones. Do this before bonds expire,
-     * and for bonds that have reached the hop limit.
+     * Swaps the wallet's bonds for freshly minted ones. Do this before bonds expire, and for
+     * bonds that have reached the hop limit. Only bonds the server confirms it cashed in
+     * leave the wallet; anything it didn't recognise stays put.
      */
     suspend fun refresh(): Long = lock.withLock {
         val issuer = issuerKey()
         val reported = (state.unsynced.values + state.held.values).distinctBy { it.id }
-        val fresh = api.refresh(kem, sealedBatch(reported.take(SyncBatch.MAX_CHAINS), Sealed.REFRESH_REQUEST))
-        fresh.forEach { it.verify(issuer, nowSeconds()) }
-        state.unsynced.clear()
-        state.held.clear()
-        fresh.forEach { addHeld(it) }
+        val result = online { api.refresh(kem, sealedBatch(reported.take(SyncBatch.MAX_CHAINS), Sealed.REFRESH_REQUEST)) }
+        result.fresh.forEach { it.verify(issuer, nowSeconds()) }
+        for (id in result.retired) {
+            state.held.remove(id)
+            state.unsynced.remove(id)
+        }
+        // Received bonds are reported as part of the refresh, so they no longer need syncing.
+        reported.forEach { state.unsynced.remove(it.id) }
+        result.fresh.forEach { addHeld(it) }
         save()
-        fresh.sumOf { it.amount }
+        result.fresh.sumOf { it.amount }
     }
 
     /**
@@ -205,6 +210,20 @@ class PqoPay private constructor(
         state.held[chain.id] = chain
         state.seenHops[chain.id] = maxOf(state.seenHops[chain.id] ?: 0, chain.hops.size)
         if (queueSync) state.unsynced[chain.id] = chain
+    }
+
+    /**
+     * Runs a server call, registering again first if the server has lost track of this
+     * account (a fresh database, for instance) and retrying once.
+     */
+    private suspend fun <T> online(call: suspend () -> T): T = try {
+        call()
+    } catch (e: ServerException) {
+        if (e.status != 401 || e.message != "unknown account") throw e
+        api.register(key, kem)
+        state.registered = true
+        save()
+        call()
     }
 
     private fun issuerKey() = state.issuerKey ?: throw PaymentException("wallet is not set up yet")

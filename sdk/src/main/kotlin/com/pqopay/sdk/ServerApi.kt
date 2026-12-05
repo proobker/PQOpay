@@ -2,6 +2,7 @@ package com.pqopay.sdk
 
 import com.pqopay.core.AccountKeys
 import com.pqopay.core.BondChain
+import com.pqopay.core.Bytes
 import com.pqopay.core.RequestAuth
 import com.pqopay.core.Sealed
 import com.pqopay.core.crypto.KemKey
@@ -26,6 +27,8 @@ internal class ServerApi(private val baseUrl: String) {
     class Issuer(val publicKey: ByteArray, val transportKey: ByteArray, val transportKeySignature: ByteArray, val currency: String)
 
     class SyncResult(val accepted: Int, val rejected: List<String>, val doubleSpends: List<String>)
+
+    class RefreshResult(val fresh: List<BondChain>, val retired: List<Bytes>)
 
     suspend fun issuer(): Issuer {
         val json = JSONObject(call("GET", "/v1/issuer").decodeToString())
@@ -65,8 +68,10 @@ internal class ServerApi(private val baseUrl: String) {
     }
 
     /** [sealedBatch] is a SyncBatch already sealed with [Sealed.REFRESH_REQUEST]. */
-    suspend fun refresh(kem: KemKey, sealedBatch: ByteArray): List<BondChain> =
-        bonds(opened(kem, call("POST", "/v1/refresh", sealedBatch, Sealed.CONTENT_TYPE)))
+    suspend fun refresh(kem: KemKey, sealedBatch: ByteArray): RefreshResult {
+        val json = opened(kem, call("POST", "/v1/refresh", sealedBatch, Sealed.CONTENT_TYPE))
+        return RefreshResult(bonds(json), json.getJSONArray("retired").strings().map(Bytes::fromHex))
+    }
 
     private fun opened(kem: KemKey, response: ByteArray) = JSONObject(kem.open(response, Sealed.RESPONSE).decodeToString())
 

@@ -87,18 +87,20 @@ class Ledger(
         }
     }
 
+    class Refreshed(val retired: List<Bytes>, val fresh: List<BondChain>)
+
     /**
      * Cashes in every live bond the account holds (including expired ones and ones at the
      * hop limit) and mints fresh bonds for the same total.
      */
-    fun refresh(accountId: Bytes): List<BondChain> = store.tx {
+    fun refresh(accountId: Bytes): Refreshed = store.tx {
         val account = account(accountId) ?: error("unknown account")
         check(!account.frozen) { "account is frozen" }
         val held = lockLiveBondsOwnedBy(accountId)
         val total = held.sumOf { it.amount }
-        if (total == 0L) return@tx emptyList()
+        if (total == 0L) return@tx Refreshed(emptyList(), emptyList())
         retire(held.map { it.id }, clock())
-        mint(accountId, total)
+        Refreshed(held.map { it.id }, mint(accountId, total))
     }
 
     fun heldBy(owner: Bytes): List<BondChain> = store.tx { lockLiveBondsOwnedBy(owner) }

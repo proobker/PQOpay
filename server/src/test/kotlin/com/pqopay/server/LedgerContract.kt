@@ -110,12 +110,14 @@ abstract class LedgerContract {
         paid.forEach { ledger.ingest(it) }
 
         now += 40 * 24 * 3600
-        val fresh = ledger.refresh(bob.id)
+        val refreshed = ledger.refresh(bob.id)
+        val fresh = refreshed.fresh
+        assertEquals(paid.map { it.id }.toSet(), refreshed.retired.toSet())
         assertEquals(700, fresh.sumOf { it.amount })
         fresh.forEach { it.verify(ledger.issuerPublicKey, now) }
         assertTrue(ledger.heldBy(alice.id).isEmpty())
         assertEquals(700, ledger.heldBy(bob.id).sumOf { it.amount })
-        assertTrue(ledger.refresh(bob.id).size == fresh.size)
+        assertEquals(fresh.map { it.id }.toSet(), ledger.refresh(bob.id).retired.toSet())
     }
 
     @Test

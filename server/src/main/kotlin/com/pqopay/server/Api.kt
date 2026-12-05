@@ -55,6 +55,10 @@ data class LoadRequest(val amount: Long, val paymentToken: String)
 @Serializable
 data class BondsResponse(val bonds: List<String>)
 
+/** [retired] lists the bond ids (hex) that were cashed in; the wallet drops only those. */
+@Serializable
+data class RefreshResponse(val bonds: List<String>, val retired: List<String>)
+
 @Serializable
 data class SyncResponse(
     val accepted: Int,
@@ -144,7 +148,8 @@ fun Application.pqoPayApi(ledger: Ledger, transport: KemKey, gateway: PaymentGat
                 throw ApiException(HttpStatusCode.Unauthorized, "stale request")
             }
             ingestAll(ledger, batch)
-            call.respondSealed(account, BondsResponse(ledger.refresh(account.id).map { b64.encodeToString(it.encode()) }))
+            val r = ledger.refresh(account.id)
+            call.respondSealed(account, RefreshResponse(r.fresh.map { b64.encodeToString(it.encode()) }, r.retired.map { it.toHex() }))
         }
     }
 }
