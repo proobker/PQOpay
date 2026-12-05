@@ -109,7 +109,7 @@ class EspNowRadio {
   bool hunt() {
     using namespace espnow_link;
     for (int round = 0; round < 2; round++)
-      for (uint8_t ch = 1; ch <= 13; ch++) {
+      for (uint8_t ch = 1; ch <= 11; ch++)  // 12-13 not allowed in the default country {
         WiFi.softAP(FIELD_AP_SSID, FIELD_AP_PASS, ch);  // moves the whole radio (AP + ESP-NOW) to ch
         xQueueReset(rxq);
         Frame f;
