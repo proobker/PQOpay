@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.pqopay.app.ui.formatMoney
 import com.pqopay.core.BondChain
 import com.pqopay.core.PaymentRequest
+import com.pqopay.core.SyncReceipt
 import com.pqopay.sdk.OutgoingPayment
 import com.pqopay.sdk.PqoPay
 import com.pqopay.sdk.PqoPayConfig
@@ -96,12 +97,36 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun relay() = action("Sending to the relay hub") { sendToHub() }
 
+    /**
+     * Hands the report to the hub and, if its firmware keeps server receipts, waits there
+     * for the server's signed answer, also collecting answers to earlier hand-offs. A
+     * receipt settles the payments just like an online sync, without needing internet.
+     */
     private suspend fun sendToHub(): String {
         _ui.update { it.copy(busy = "Looking for a relay hub") }
-        val packet = wallet.relayPacket() ?: return "Nothing waiting to sync"
-        val q = hub.send(packet)
-        val waiting = q.waitingOnHub?.let { " · $it on the hub" } ?: ""
-        return "Handed to the relay hub (${q.bytes / 1024} KB)$waiting. It reaches the server once the hub forwards it"
+        val earlier = wallet.awaitingReceipts()
+        val packet = wallet.relayPacket()
+        if (packet == null && earlier.isEmpty()) return "Nothing waiting to sync"
+        val awaiting = earlier + listOfNotNull(packet?.let(SyncReceipt::packetHash))
+        val d = hub.deliver(packet, awaiting.map { it.toByteArray() }) { q ->
+            _ui.update { it.copy(busy = "Handed to the hub (${q.bytes / 1024} KB) · waiting for the server") }
+        }
+
+        var confirmed = 0
+        var doubleSpent = 0
+        for (r in d.receipts) wallet.applyReceipt(r)?.let { confirmed++; doubleSpent += it.doubleSpends.size }
+        val left = wallet.pendingSyncCount()
+        val q = d.queued
+        return when {
+            doubleSpent > 0 -> "Server answered through the hub: $doubleSpent bond(s) were spent twice by the sender"
+            confirmed > 0 && left == 0 -> "Delivered. The server confirmed it through the hub"
+            confirmed > 0 -> "Partly confirmed through the hub; $left still waiting"
+            q == null -> "No answer from the server yet"
+            d.hubSupportsReceipts -> "Handed to the relay hub (${q.bytes / 1024} KB). No answer from the server yet; " +
+                "it's confirmed at the hub next time, or when you're online"
+            else -> "Handed to the relay hub (${q.bytes / 1024} KB)" + (q.waitingOnHub?.let { " · $it on the hub" } ?: "") +
+                ". It reaches the server once the hub forwards it"
+        }
     }
 
     /**

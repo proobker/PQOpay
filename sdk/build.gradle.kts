@@ -26,4 +26,8 @@ dependencies {
     api(project(":core"))
     implementation(libs.coroutines.android)
     implementation(libs.zxing.core)
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.launcher)
 }
+
+tasks.withType<Test>().configureEach { useJUnitPlatform() }

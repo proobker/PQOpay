@@ -11,6 +11,7 @@ import com.pqopay.core.PaymentRequest
 import com.pqopay.core.QrFrames
 import com.pqopay.core.Sealed
 import com.pqopay.core.SyncBatch
+import com.pqopay.core.SyncReceipt
 import com.pqopay.core.TransportKey
 import com.pqopay.core.crypto.KemKey
 import com.pqopay.core.crypto.MlDsa
@@ -54,7 +55,9 @@ class PqoPay private constructor(
     private val config: PqoPayConfig,
     private val store: SecureStore,
     private var state: WalletState,
+    private val relayedStore: SecureStore,
 ) {
+    private val relayed: RelayedPackets = RelayedPackets.decode(relayedStore.read())
     private val lock = Mutex()
     private val api = ServerApi(config.serverUrl)
     private val key = SigningKey(state.seed)
@@ -162,6 +165,8 @@ class PqoPay private constructor(
         val result = online { api.sync(kem, sealedBatch(state.unsynced.values.toList(), Sealed.SYNC_REQUEST)) }
         state.unsynced.clear()
         save()
+        relayed.clear()   // that report covered everything relays were carrying
+        relayedStore.write(relayed.encode())
         SyncSummary(result.accepted, result.rejected, result.doubleSpends)
     }
 
@@ -193,8 +198,35 @@ class PqoPay private constructor(
      * and the server ignores anything it already has.
      */
     suspend fun relayPacket(): ByteArray? = lock.withLock {
-        if (state.unsynced.isEmpty()) null
-        else sealedBatch(state.unsynced.values.take(SyncBatch.MAX_CHAINS), Sealed.SYNC_REQUEST)
+        if (state.unsynced.isEmpty()) return@withLock null
+        val chains = state.unsynced.values.take(SyncBatch.MAX_CHAINS)
+        val packet = sealedBatch(chains, Sealed.SYNC_REQUEST)
+        relayed.add(SyncReceipt.packetHash(packet), chains, nowSeconds())
+        relayedStore.write(relayed.encode())
+        packet
+    }
+
+    /** Hashes of packets given to relays that no server receipt has answered yet. */
+    suspend fun awaitingReceipts(): List<Bytes> = lock.withLock { relayed.hashes() }
+
+    /**
+     * Takes a [SyncReceipt] a relay brought back. Only a receipt signed by the issuer, for
+     * this account and for a packet this wallet handed out, counts; then whatever that
+     * packet reported leaves the sync queue, just as an online [sync] would. Returns null
+     * for anything else (forged, someone else's, or already applied).
+     */
+    suspend fun applyReceipt(bytes: ByteArray): SyncSummary? = lock.withLock {
+        val receipt = runCatching { SyncReceipt.decode(bytes) }.getOrNull() ?: return@withLock null
+        if (receipt.account != accountId || !receipt.verify(issuerKey())) return@withLock null
+        val sent = relayed.remove(receipt.packetHash) ?: return@withLock null
+        for ((id, hops) in sent) {
+            // Leave it queued if it moved again since: the newer hops weren't in that packet.
+            val now = state.unsynced[id] ?: continue
+            if (now.hops.size <= hops) state.unsynced.remove(id)
+        }
+        save()
+        relayedStore.write(relayed.encode())
+        SyncSummary(receipt.accepted, List(receipt.rejected) { "rejected by the server" }, receipt.doubleSpends.map { it.toHex() })
     }
 
     private fun sealedBatch(chains: List<BondChain>, context: String): ByteArray =
@@ -243,6 +275,7 @@ class PqoPay private constructor(
 
         private fun open(context: Context, config: PqoPayConfig): PqoPay {
             val store = SecureStore(context, "wallet")
+            val relayedStore = SecureStore(context, "relayed")
             val state = store.read()?.let(WalletState::decode)
                 ?: WalletState(
                     seed = MlDsa.generate().seedBytes(),
@@ -250,7 +283,7 @@ class PqoPay private constructor(
                     issuerKey = config.issuerPublicKey,
                 )
                     .also { store.write(it.encode()) }
-            return PqoPay(config, store, state)
+            return PqoPay(config, store, state, relayedStore)
         }
     }
 }

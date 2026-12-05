@@ -45,10 +45,10 @@ gradle() {
 
 # ---------------------------------------------------------------- code
 if [ $RUN_TESTS = 1 ]; then
-    say "Unit tests (core, server)"
-    rm -rf core/build/test-results server/build/test-results
-    gradle :core:test :server:test >/dev/null
-    read -r total failed < <(cat core/build/test-results/test/*.xml server/build/test-results/test/*.xml 2>/dev/null |
+    say "Unit tests (core, server, sdk)"
+    rm -rf core/build/test-results server/build/test-results sdk/build/test-results
+    gradle :core:test :server:test :sdk:testDebugUnitTest >/dev/null
+    read -r total failed < <(cat core/build/test-results/test/*.xml server/build/test-results/test/*.xml         sdk/build/test-results/testDebugUnitTest/*.xml 2>/dev/null |
         grep -o '<testsuite [^>]*' | python -c '
 import re, sys
 t = f = 0

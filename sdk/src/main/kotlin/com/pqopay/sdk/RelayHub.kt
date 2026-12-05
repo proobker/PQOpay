@@ -9,6 +9,7 @@ import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
 import android.os.PatternMatcher
 import com.pqopay.core.Sealed
+import com.pqopay.core.toHex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -48,12 +49,54 @@ class RelayHub(
 
     class Queued(val bytes: Int, val waitingOnHub: Int?)
 
+    /** What came of [deliver]: the hand-off, plus any server receipts the hub had for us. */
+    class Delivery(val queued: Queued?, val receipts: List<ByteArray>, val hubSupportsReceipts: Boolean)
+
     class NotAHubException(message: String) : IOException(message)
 
-    suspend fun send(packet: ByteArray): Queued = onHubWifi { net ->
+    suspend fun send(packet: ByteArray): Queued = onHubWifi { net -> post(net, packet) }
+
+    /**
+     * Hands [packet] (if any) to the hub, then, while still on its Wi-Fi, asks for server
+     * receipts for [awaiting] packet hashes (earlier ones and this one) for up to [waitMs].
+     * Stops early once every hash is answered. Hubs whose firmware doesn't keep receipts
+     * (no `"receipts":true` in /status) are left straight after the hand-off.
+     * [onQueued] runs as soon as the hub has stored the packet, so the UI can say so.
+     */
+    suspend fun deliver(
+        packet: ByteArray?,
+        awaiting: List<ByteArray>,
+        waitMs: Long = RECEIPT_WAIT_MS,
+        onQueued: (Queued) -> Unit = {},
+    ): Delivery = onHubWifi { net ->
+        val status = status(net)
+        val queued = packet?.let { post(net, it).also(onQueued) }
+        val supports = status?.optBoolean("receipts") == true
+        if (!supports) return@onHubWifi Delivery(queued, emptyList(), false)
+
+        val found = ArrayList<ByteArray>()
+        val left = awaiting.map { it.toHex() }.toMutableSet()
+        val end = System.currentTimeMillis() + waitMs
+        while (left.isNotEmpty()) {
+            for (hash in left.toList()) {
+                // A failed poll mustn't turn a successful hand-off into an error.
+                val (code, bytes) = runCatching { httpBytes(net, "GET", "/v1/receipt/$hash") }
+                    .getOrElse { 0 to ByteArray(0) }
+                if (code == 200 && bytes.isNotEmpty()) {
+                    found += bytes
+                    left -= hash
+                }
+            }
+            if (left.isEmpty() || System.currentTimeMillis() >= end) break
+            Thread.sleep(RECEIPT_POLL_MS)
+        }
+        Delivery(queued, found, true)
+    }
+
+    private fun post(net: Network, packet: ByteArray): Queued {
         require(packet.size <= MAX_PACKET) { "packet is ${packet.size} bytes, the hub takes at most $MAX_PACKET" }
         val (status, body) = http(net, "POST", "/v1/sync", packet)
-        when (status) {
+        return when (status) {
             202, 200 -> Queued(runCatching { JSONObject(body).getInt("bytes") }.getOrDefault(packet.size), waiting(net))
             413 -> throw IOException("the packet is too big for the hub")
             507 -> throw IOException("the hub's storage is full, try another hub")
@@ -61,16 +104,19 @@ class RelayHub(
         }
     }
 
-    /** How many packets the hub is still holding for the server. */
-    suspend fun waiting(): Int? = onHubWifi { waiting(it) }
-
-    private fun waiting(net: Network): Int? {
+    /** The hub's /status JSON; throws [NotAHubException] if this Wi-Fi isn't a hub. */
+    private fun status(net: Network): JSONObject? {
         val (status, body) = http(net, "GET", "/status", null)
         if (status != 200) return null
         val json = runCatching { JSONObject(body) }.getOrNull() ?: return null
         if (!json.has("hub")) throw NotAHubException("this Wi-Fi isn't a relay hub")
-        return json.optInt("queued")
+        return json
     }
+
+    /** How many packets the hub is still holding for the server. */
+    suspend fun waiting(): Int? = onHubWifi { waiting(it) }
+
+    private fun waiting(net: Network): Int? = status(net)?.optInt("queued")
 
     /**
      * Runs [block] on a hub's Wi-Fi: the current one if it is a hub, otherwise one Android
@@ -135,7 +181,10 @@ class RelayHub(
         }
     }
 
-    private fun http(net: Network, method: String, path: String, body: ByteArray?): Pair<Int, String> {
+    private fun http(net: Network, method: String, path: String, body: ByteArray?): Pair<Int, String> =
+        httpBytes(net, method, path, body).let { (s, b) -> s to b.decodeToString() }
+
+    private fun httpBytes(net: Network, method: String, path: String, body: ByteArray? = null): Pair<Int, ByteArray> {
         val conn = net.openConnection(URL(address.trimEnd('/') + path)) as HttpURLConnection
         try {
             conn.requestMethod = method
@@ -148,9 +197,9 @@ class RelayHub(
                 conn.outputStream.use { it.write(body) }
             }
             val status = conn.responseCode
-            val text = (if (status in 200..299) conn.inputStream else conn.errorStream)
-                ?.use { it.readBytes().decodeToString() }.orEmpty()
-            return status to text
+            val bytes = (if (status in 200..299) conn.inputStream else conn.errorStream)
+                ?.use { it.readBytes() } ?: ByteArray(0)
+            return status to bytes
         } finally {
             conn.disconnect()
         }
@@ -166,5 +215,8 @@ class RelayHub(
         private const val CURRENT_WIFI_WAIT_MS = 3_000L
         /** Scanning, the user's tap on the prompt and the WPA2 handshake. */
         private const val JOIN_WAIT_MS = 60_000L
+        /** The gateway delivered within ~20 s in testing; wait a little longer than that. */
+        const val RECEIPT_WAIT_MS = 45_000L
+        private const val RECEIPT_POLL_MS = 2_000L
     }
 }
