@@ -109,7 +109,7 @@ startup (Flyway, `server/src/main/resources/db/migration`).
 |---|---|
 | `DATABASE_URL` | `jdbc:postgresql://host:5432/pqopay`. Without it the ledger is in memory |
 | `DATABASE_USER`, `DATABASE_PASSWORD` | Database login |
-| `PQO_ISSUER_SEED`, `PQO_TRANSPORT_SEED` | Key seeds as hex. Needed on hosts without a persistent disk, or every restart makes a new issuer key and voids every bond |
+| `PQO_ISSUER_SEED`, `PQO_TRANSPORT_SEED` | Key seeds as hex, or any long random secret to derive them from. Needed on hosts without a persistent disk, or every restart makes a new issuer key and voids every bond |
 | `PQO_DATA_DIR` | Where the key seeds are kept when not given as variables (default `data`) |
 | `PQO_CURRENCY` | Default `NPR` |
 | `PQO_DEV_PAYMENTS` | `1` accepts fake payment tokens. Never set it on a real deployment |

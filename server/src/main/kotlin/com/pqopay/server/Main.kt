@@ -2,6 +2,7 @@ package com.pqopay.server
 
 import com.pqopay.core.crypto.KemKey
 import com.pqopay.core.crypto.MlDsa
+import com.pqopay.core.crypto.Sha3
 import com.pqopay.core.crypto.SigningKey
 import com.pqopay.core.hexToBytes
 import io.ktor.server.engine.embeddedServer
@@ -37,25 +38,39 @@ fun runServer(store: LedgerStore) {
 }
 
 /**
- * A key seed, from the environment variable [env] (hex) if set, otherwise from [file],
- * generating and saving one on first run.
+ * A key seed, from the environment variable [env] if set, otherwise from [file],
+ * generating and saving one on first run. The variable is either the seed in hex or any
+ * long random secret (such as one a host generates), which the seed is derived from.
  *
  * Hosts without a persistent disk must use the environment variable: a new issuer key on
  * every restart would make every bond already issued worthless. In production the issuer
  * seed belongs in an HSM or KMS, since anyone holding it can mint money.
  */
 private fun seed(env: String, file: File, size: Int, generate: () -> ByteArray): ByteArray {
-    System.getenv(env)?.takeIf { it.isNotBlank() }?.let { hex ->
-        val bytes = hex.trim().hexToBytes()
-        require(bytes.size == size) { "$env must be ${size * 2} hex characters" }
-        return bytes
-    }
+    System.getenv(env)?.trim()?.takeIf { it.isNotEmpty() }?.let { return seedFromSecret(env, it, size) }
     if (file.exists()) return file.readBytes()
     file.parentFile?.mkdirs()
     return generate().also {
         file.writeBytes(it)
         log.warn("generated a new key seed at {}; set {} to keep it across hosts", file.absolutePath, env)
     }
+}
+
+internal fun seedFromSecret(name: String, secret: String, size: Int): ByteArray {
+    if (secret.length == size * 2 && secret.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+        return secret.lowercase().hexToBytes()
+    }
+    require(secret.length >= 32) { "$name is too short to derive a key from" }
+    val out = ByteArray(size)
+    var filled = 0
+    var counter = 0
+    while (filled < size) {
+        val block = Sha3.digest("PQO-SEED-1|$name".toByteArray(), byteArrayOf(counter++.toByte()), secret.toByteArray())
+        val n = minOf(block.size, size - filled)
+        block.copyInto(out, filled, 0, n)
+        filled += n
+    }
+    return out
 }
 
 /**

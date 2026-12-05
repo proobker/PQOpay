@@ -1,5 +1,6 @@
 # Render Blueprint: a free PostgreSQL and the PQOpay server built from the Dockerfile.
-# The key seeds are secrets; Render asks for them when the Blueprint is first applied.
+# The key seeds are derived from secrets Render generates once and keeps; they never
+# leave Render. Losing them (deleting the variables) voids every bond issued.
 
 databases:
   - name: pqopay-db
@@ -27,6 +28,6 @@ services:
       - key: PQO_DEV_PAYMENTS
         value: "1"
       - key: PQO_ISSUER_SEED
-        sync: false
+        generateValue: true
       - key: PQO_TRANSPORT_SEED
-        sync: false
+        generateValue: true
