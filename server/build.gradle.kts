@@ -45,3 +45,12 @@ tasks.register<JavaExec>("runDev") {
     workingDir = projectDir
     environment("PQO_DEV_PAYMENTS", "1")
 }
+
+// End-to-end check against a running server: ./gradlew :server:smoke -PserverUrl=https://...
+tasks.register<JavaExec>("smoke") {
+    group = "verification"
+    description = "Runs register, load, offline transfer, sync, double spend and refresh against a live server"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.pqopay.server.SmokeKt")
+    args(providers.gradleProperty("serverUrl").getOrElse("http://127.0.0.1:8080"))
+}
