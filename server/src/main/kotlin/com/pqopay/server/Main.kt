@@ -1,5 +1,6 @@
 package com.pqopay.server
 
+import com.pqopay.core.crypto.KemKey
 import com.pqopay.core.crypto.MlDsa
 import com.pqopay.core.crypto.SigningKey
 import io.ktor.server.engine.embeddedServer
@@ -16,6 +17,7 @@ fun main() {
     val devPayments = System.getenv("PQO_DEV_PAYMENTS") == "1"
 
     val issuer = loadIssuerKey(File(dataDir, "issuer.seed"))
+    val transport = loadTransportKey(File(dataDir, "transport.seed"))
     val ledger = Ledger(issuer, currency)
     val gateway: PaymentGateway = if (devPayments) {
         log.warn("PQO_DEV_PAYMENTS=1: accepting fake dev_ payment tokens")
@@ -25,7 +27,7 @@ fun main() {
     }
 
     log.info("issuer key {}", issuer.id)
-    embeddedServer(Netty, port = port) { pqoPayApi(ledger, gateway) }.start(wait = true)
+    embeddedServer(Netty, port = port) { pqoPayApi(ledger, transport, gateway) }.start(wait = true)
 }
 
 /**
@@ -38,4 +40,9 @@ private fun loadIssuerKey(file: File): SigningKey {
     file.writeBytes(key.seedBytes())
     log.info("generated a new issuer key at {}", file.absolutePath)
     return key
+}
+
+private fun loadTransportKey(file: File): KemKey {
+    if (file.exists()) return KemKey(file.readBytes())
+    return KemKey.generate().also { file.writeBytes(it.seedBytes()) }
 }

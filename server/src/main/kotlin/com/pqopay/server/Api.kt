@@ -1,12 +1,20 @@
 package com.pqopay.server
 
+import com.pqopay.core.AccountKeys
 import com.pqopay.core.BondChain
 import com.pqopay.core.Bytes
 import com.pqopay.core.MalformedDataException
 import com.pqopay.core.RequestAuth
+import com.pqopay.core.Sealed
 import com.pqopay.core.SyncBatch
+import com.pqopay.core.TransportKey
+import com.pqopay.core.crypto.DecryptionException
+import com.pqopay.core.crypto.KemKey
 import com.pqopay.core.crypto.MlDsa
+import com.pqopay.core.crypto.SealedBox
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
@@ -14,22 +22,29 @@ import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.request.receive
-import io.ktor.server.routing.RoutingCall
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
+import io.ktor.server.routing.RoutingCall
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.Base64
 import kotlin.math.abs
 
 @Serializable
-data class IssuerResponse(val publicKey: String, val currency: String, val maxHops: Int)
+data class IssuerResponse(
+    val publicKey: String,
+    val transportKey: String,
+    val transportKeySignature: String,
+    val currency: String,
+    val maxHops: Int,
+)
 
 @Serializable
-data class RegisterRequest(val publicKey: String)
+data class RegisterRequest(val publicKey: String, val kemPublicKey: String, val proof: String)
 
 @Serializable
 data class RegisterResponse(val accountId: String)
@@ -55,56 +70,81 @@ class ApiException(val status: HttpStatusCode, message: String) : Exception(mess
 
 private val b64 = Base64.getEncoder()
 private val b64d = Base64.getDecoder()
+private val json = Json { ignoreUnknownKeys = true }
+private val sealedType = ContentType.parse(Sealed.CONTENT_TYPE)
 
-fun Application.pqoPayApi(ledger: Ledger, gateway: PaymentGateway) {
-    install(ContentNegotiation) {
-        json(Json { ignoreUnknownKeys = true })
-    }
+/**
+ * Everything except /v1/issuer and registration (which only carry public keys) is sealed
+ * both ways: requests to the server's transport key, responses to the account's own key.
+ * That keeps amounts, payment tokens and who-paid-whom unreadable to relays, networks and
+ * anyone recording traffic for a future quantum computer, with or without TLS in front.
+ */
+fun Application.pqoPayApi(ledger: Ledger, transport: KemKey, gateway: PaymentGateway) {
+    val transportPublic = transport.publicKey
+    val transportSignature = ledger.signTransportKey(transportPublic)
+
+    install(ContentNegotiation) { json(json) }
     install(StatusPages) {
         exception<ApiException> { call, e -> call.respond(e.status, ErrorResponse(e.message ?: "")) }
         exception<MalformedDataException> { call, e -> call.respond(HttpStatusCode.BadRequest, ErrorResponse(e.message ?: "malformed")) }
+        exception<DecryptionException> { call, _ -> call.respond(HttpStatusCode.BadRequest, ErrorResponse("could not decrypt request")) }
         exception<PaymentFailedException> { call, e -> call.respond(HttpStatusCode.PaymentRequired, ErrorResponse(e.message ?: "payment failed")) }
         exception<IllegalStateException> { call, e -> call.respond(HttpStatusCode.Forbidden, ErrorResponse(e.message ?: "refused")) }
     }
 
     routing {
         get("/v1/issuer") {
-            call.respond(IssuerResponse(b64.encodeToString(ledger.issuerPublicKey), ledger.currency, BondChain.MAX_HOPS))
+            call.respond(
+                IssuerResponse(
+                    publicKey = b64.encodeToString(ledger.issuerPublicKey),
+                    transportKey = b64.encodeToString(transportPublic),
+                    transportKeySignature = b64.encodeToString(transportSignature),
+                    currency = ledger.currency,
+                    maxHops = BondChain.MAX_HOPS,
+                ),
+            )
         }
 
         post("/v1/accounts") {
-            val key = b64d.decode(call.receive<RegisterRequest>().publicKey)
-            if (key.size != MlDsa.PUBLIC_KEY_SIZE) throw ApiException(HttpStatusCode.BadRequest, "bad public key")
-            call.respond(HttpStatusCode.Created, RegisterResponse(ledger.register(key).id.toHex()))
+            val req = call.receive<RegisterRequest>()
+            val key = b64d.decode(req.publicKey)
+            val kem = b64d.decode(req.kemPublicKey)
+            if (key.size != MlDsa.PUBLIC_KEY_SIZE || kem.size != KemKey.PUBLIC_KEY_SIZE) {
+                throw ApiException(HttpStatusCode.BadRequest, "bad public key")
+            }
+            if (!AccountKeys.verify(key, kem, b64d.decode(req.proof))) {
+                throw ApiException(HttpStatusCode.BadRequest, "encryption key is not signed by the account key")
+            }
+            call.respond(HttpStatusCode.Created, RegisterResponse(ledger.register(key, kem).id.toHex()))
         }
 
-        // Real money in, fresh bonds out.
+        // Real money in, fresh bonds out. The header signature covers the sealed body.
         post("/v1/load") {
-            val body = call.receive<ByteArray>()
-            val account = call.authenticate(ledger, body)
-            val req = Json.decodeFromString<LoadRequest>(body.decodeToString())
+            val sealed = call.receive<ByteArray>()
+            val account = call.authenticate(ledger, sealed)
+            val req = json.decodeFromString<LoadRequest>(transport.open(sealed, Sealed.LOAD_REQUEST).decodeToString())
             if (req.amount <= 0 || req.amount > MAX_LOAD) throw ApiException(HttpStatusCode.BadRequest, "amount out of range")
             if (account.frozen) throw ApiException(HttpStatusCode.Forbidden, "account is frozen")
             gateway.capture(req.paymentToken, req.amount, ledger.currency)
-            call.respond(BondsResponse(ledger.mint(account, req.amount).map { b64.encodeToString(it.encode()) }))
+            call.respondSealed(account, BondsResponse(ledger.mint(account, req.amount).map { b64.encodeToString(it.encode()) }))
         }
 
-        // Body is a raw SyncBatch. Phones post here directly, and relays post here on
-        // their behalf; the batch signature is what authenticates it either way.
+        // A sealed SyncBatch. Phones post here directly and relays post here on their
+        // behalf; the batch signature inside is what authenticates it either way.
         post("/v1/sync") {
-            val (batch, _) = call.receiveBatch(ledger)
-            call.respond(ingestAll(ledger, batch))
+            val (batch, account) = call.receiveBatch(ledger, transport, Sealed.SYNC_REQUEST)
+            call.respondSealed(account, ingestAll(ledger, batch))
         }
 
         // Sync, then swap everything the account holds for fresh bonds. Used for expiring
         // bonds and for ones that have hit the hop limit.
         post("/v1/refresh") {
-            val (batch, account) = call.receiveBatch(ledger)
+            val (batch, account) = call.receiveBatch(ledger, transport, Sealed.REFRESH_REQUEST)
             if (abs(batch.createdAt - now()) > RequestAuth.MAX_CLOCK_SKEW_SECONDS) {
                 throw ApiException(HttpStatusCode.Unauthorized, "stale request")
             }
             ingestAll(ledger, batch)
-            call.respond(BondsResponse(ledger.refresh(account).map { b64.encodeToString(it.encode()) }))
+            call.respondSealed(account, BondsResponse(ledger.refresh(account).map { b64.encodeToString(it.encode()) }))
         }
     }
 }
@@ -129,8 +169,13 @@ private fun ingestAll(ledger: Ledger, batch: SyncBatch): SyncResponse {
     return SyncResponse(accepted, known, rejected, conflicts)
 }
 
-private suspend fun RoutingCall.receiveBatch(ledger: Ledger): Pair<SyncBatch, Account> {
-    val batch = SyncBatch.decode(receive<ByteArray>())
+private suspend inline fun <reified T> RoutingCall.respondSealed(account: Account, body: T) {
+    val plain = json.encodeToString(body).toByteArray()
+    respondBytes(SealedBox.seal(account.kemPublicKey, plain, Sealed.RESPONSE), sealedType)
+}
+
+private suspend fun RoutingCall.receiveBatch(ledger: Ledger, transport: KemKey, context: String): Pair<SyncBatch, Account> {
+    val batch = SyncBatch.decode(transport.open(receive<ByteArray>(), context))
     if (!batch.verifySignature()) throw ApiException(HttpStatusCode.Unauthorized, "bad batch signature")
     val account = ledger.account(batch.account) ?: throw ApiException(HttpStatusCode.Unauthorized, "unknown account")
     return batch to account

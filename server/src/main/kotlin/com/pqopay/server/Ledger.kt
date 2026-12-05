@@ -5,10 +5,11 @@ import com.pqopay.core.BondChain
 import com.pqopay.core.Bytes
 import com.pqopay.core.Denominations
 import com.pqopay.core.InvalidBondException
+import com.pqopay.core.TransportKey
 import com.pqopay.core.crypto.Sha3
 import com.pqopay.core.crypto.SigningKey
 
-class Account(val id: Bytes, val publicKey: ByteArray) {
+class Account(val id: Bytes, val publicKey: ByteArray, val kemPublicKey: ByteArray) {
     var frozen = false
 }
 
@@ -44,10 +45,16 @@ class Ledger(
 
     val issuerPublicKey: ByteArray get() = issuer.publicKey
 
+    fun signTransportKey(transportPublicKey: ByteArray) = TransportKey.sign(issuer, transportPublicKey)
+
     @Synchronized
-    fun register(publicKey: ByteArray): Account {
+    fun register(publicKey: ByteArray, kemPublicKey: ByteArray): Account {
         val id = Sha3.hash(publicKey)
-        return accounts.getOrPut(id) { Account(id, publicKey.copyOf()) }
+        accounts[id]?.let {
+            check(it.kemPublicKey.contentEquals(kemPublicKey)) { "account already registered with another encryption key" }
+            return it
+        }
+        return Account(id, publicKey.copyOf(), kemPublicKey.copyOf()).also { accounts[id] = it }
     }
 
     @Synchronized

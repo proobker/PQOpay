@@ -1,5 +1,6 @@
 package com.pqopay.server
 
+import com.pqopay.core.crypto.KemKey
 import com.pqopay.core.crypto.MlDsa
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -12,8 +13,8 @@ class LedgerTest {
     private val alice = MlDsa.generate()
     private val bob = MlDsa.generate()
     private val carol = MlDsa.generate()
-    private val aliceAcct = ledger.register(alice.publicKey)
-    private val bobAcct = ledger.register(bob.publicKey)
+    private val aliceAcct = ledger.register(alice.publicKey, KemKey.generate().publicKey)
+    private val bobAcct = ledger.register(bob.publicKey, KemKey.generate().publicKey)
 
     @Test
     fun `minted bonds add up to the loaded amount`() {
@@ -68,7 +69,7 @@ class LedgerTest {
     @Test
     fun `bonds from another issuer are rejected`() {
         val rogue = Ledger(MlDsa.generate(), "USD") { now }
-        val bond = rogue.mint(rogue.register(alice.publicKey), 500).single()
+        val bond = rogue.mint(rogue.register(alice.publicKey, KemKey.generate().publicKey), 500).single()
         assertTrue(ledger.ingest(bond) is IngestResult.Rejected)
     }
 }
