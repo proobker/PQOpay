@@ -5,6 +5,7 @@ import com.pqopay.core.ByteReader
 import com.pqopay.core.ByteWriter
 import com.pqopay.core.Bytes
 import com.pqopay.core.MalformedDataException
+import com.pqopay.core.crypto.KemKey
 
 /**
  * Everything the wallet keeps on disk.
@@ -15,7 +16,9 @@ import com.pqopay.core.MalformedDataException
  */
 internal class WalletState(
     val seed: ByteArray,
+    val kemSeed: ByteArray,
     var issuerKey: ByteArray? = null,
+    var transportKey: ByteArray? = null,
     var currency: String = "USD",
     var registered: Boolean = false,
     val held: MutableMap<Bytes, BondChain> = LinkedHashMap(),
@@ -28,7 +31,9 @@ internal class WalletState(
         val w = ByteWriter(4096)
             .u8(VERSION)
             .raw(seed)
+            .raw(kemSeed)
             .blob(issuerKey ?: ByteArray(0))
+            .blob(transportKey ?: ByteArray(0))
             .ascii(currency, 3)
             .u8(if (registered) 1 else 0)
 
@@ -47,14 +52,16 @@ internal class WalletState(
     }
 
     companion object {
-        private const val VERSION = 1
+        private const val VERSION = 2
 
         fun decode(bytes: ByteArray): WalletState {
             val r = ByteReader(bytes)
             if (r.u8() != VERSION) throw MalformedDataException("unknown wallet version")
             val state = WalletState(
                 seed = r.raw(32),
+                kemSeed = r.raw(KemKey.SEED_SIZE),
                 issuerKey = r.blob().takeIf { it.isNotEmpty() },
+                transportKey = r.blob().takeIf { it.isNotEmpty() },
                 currency = r.ascii(3),
                 registered = r.u8() == 1,
             )

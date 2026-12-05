@@ -9,8 +9,12 @@ import com.pqopay.core.InvalidBondException
 import com.pqopay.core.Payment
 import com.pqopay.core.PaymentRequest
 import com.pqopay.core.QrFrames
+import com.pqopay.core.Sealed
 import com.pqopay.core.SyncBatch
+import com.pqopay.core.TransportKey
+import com.pqopay.core.crypto.KemKey
 import com.pqopay.core.crypto.MlDsa
+import com.pqopay.core.crypto.SealedBox
 import com.pqopay.core.crypto.SigningKey
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,8 +46,9 @@ class SyncSummary(val accepted: Int, val rejected: List<String>, val doubleSpend
  *  2. payer scans it and calls [pay], then shows the returned frames,
  *  3. receiver scans frames into a [Chunks.Assembler] and hands the payload to [receive].
  *
- * Anything that moved offline is queued and reported by [sync] when online, or handed to a
- * relay via [relayPacket] when not.
+ * Anything that moved offline is queued and reported by [sync] when online. When there is
+ * no connection, [relayPacket] gives the same report sealed for the server, for whatever
+ * relay link the host app provides.
  */
 class PqoPay private constructor(
     private val config: PqoPayConfig,
@@ -53,6 +58,7 @@ class PqoPay private constructor(
     private val lock = Mutex()
     private val api = ServerApi(config.serverUrl)
     private val key = SigningKey(state.seed)
+    private val kem = KemKey(state.kemSeed)
     private val random = SecureRandom()
 
     /** This wallet's account id, which is also its address for receiving bonds. */
@@ -60,7 +66,7 @@ class PqoPay private constructor(
 
     val currency: String get() = state.currency
 
-    val isSetUp: Boolean get() = state.registered && state.issuerKey != null
+    val isSetUp: Boolean get() = state.registered && state.issuerKey != null && state.transportKey != null
 
     suspend fun balance(): Long = lock.withLock { state.held.values.sumOf { it.amount } }
 
@@ -70,16 +76,19 @@ class PqoPay private constructor(
 
     /** Registers the wallet with the server. Needs a connection once; afterwards offline is fine. */
     suspend fun setUp() = lock.withLock {
-        if (state.issuerKey == null) {
+        if (state.issuerKey == null || state.transportKey == null) {
             val issuer = api.issuer()
-            config.issuerPublicKey?.let {
-                if (!it.contentEquals(issuer.publicKey)) throw PaymentException("server issuer key does not match the pinned key")
+            val trusted = config.issuerPublicKey ?: state.issuerKey ?: issuer.publicKey
+            if (!trusted.contentEquals(issuer.publicKey)) throw PaymentException("server issuer key does not match the pinned key")
+            if (!TransportKey.verify(trusted, issuer.transportKey, issuer.transportKeySignature)) {
+                throw PaymentException("server encryption key is not signed by the issuer")
             }
             state.issuerKey = issuer.publicKey
+            state.transportKey = issuer.transportKey
             state.currency = issuer.currency
         }
         if (!state.registered) {
-            api.register(key)
+            api.register(key, kem)
             state.registered = true
         }
         save()
@@ -88,7 +97,7 @@ class PqoPay private constructor(
     /** Pays real money in through the server and stores the minted bonds. */
     suspend fun load(amount: Long, paymentToken: String): Long = lock.withLock {
         val issuer = issuerKey()
-        val minted = api.load(key, amount, paymentToken)
+        val minted = api.load(key, kem, transportKey(), amount, paymentToken)
         minted.forEach { it.verify(issuer, nowSeconds()) }
         minted.forEach { addHeld(it) }
         save()
@@ -150,8 +159,7 @@ class PqoPay private constructor(
     /** Reports everything that moved offline. Bonds stay queued until the server has them. */
     suspend fun sync(): SyncSummary = lock.withLock {
         if (state.unsynced.isEmpty()) return@withLock SyncSummary(0, emptyList(), emptyList())
-        val batch = SyncBatch.create(key, state.unsynced.values.toList(), nowSeconds())
-        val result = api.sync(batch.encode())
+        val result = api.sync(kem, sealedBatch(state.unsynced.values.toList(), Sealed.SYNC_REQUEST))
         state.unsynced.clear()
         save()
         SyncSummary(result.accepted, result.rejected, result.doubleSpends)
@@ -164,7 +172,7 @@ class PqoPay private constructor(
     suspend fun refresh(): Long = lock.withLock {
         val issuer = issuerKey()
         val reported = (state.unsynced.values + state.held.values).distinctBy { it.id }
-        val fresh = api.refresh(SyncBatch.create(key, reported.take(SyncBatch.MAX_CHAINS), nowSeconds()).encode())
+        val fresh = api.refresh(kem, sealedBatch(reported.take(SyncBatch.MAX_CHAINS), Sealed.REFRESH_REQUEST))
         fresh.forEach { it.verify(issuer, nowSeconds()) }
         state.unsynced.clear()
         state.held.clear()
@@ -174,14 +182,18 @@ class PqoPay private constructor(
     }
 
     /**
-     * A signed sync batch for a relay to carry, or null if there is nothing to report.
-     * Relays are one-way, so this doesn't clear the queue; the next [sync] does, and the
-     * server ignores anything it already has.
+     * The pending sync report, signed and sealed to the server, for a relay to carry to
+     * POST /v1/sync. Relays can't read or alter it. Returns null if there is nothing to
+     * report. Relays are one-way, so this doesn't clear the queue; the next [sync] does,
+     * and the server ignores anything it already has.
      */
     suspend fun relayPacket(): ByteArray? = lock.withLock {
         if (state.unsynced.isEmpty()) null
-        else SyncBatch.create(key, state.unsynced.values.take(SyncBatch.MAX_CHAINS), nowSeconds()).encode()
+        else sealedBatch(state.unsynced.values.take(SyncBatch.MAX_CHAINS), Sealed.SYNC_REQUEST)
     }
+
+    private fun sealedBatch(chains: List<BondChain>, context: String): ByteArray =
+        SealedBox.seal(transportKey(), SyncBatch.create(key, chains, nowSeconds()).encode(), context)
 
     private fun outgoing(): OutgoingPayment? {
         val bytes = state.lastPayment ?: return null
@@ -197,6 +209,8 @@ class PqoPay private constructor(
 
     private fun issuerKey() = state.issuerKey ?: throw PaymentException("wallet is not set up yet")
 
+    private fun transportKey() = state.transportKey ?: throw PaymentException("wallet is not set up yet")
+
     private fun save() = store.write(state.encode())
 
     companion object {
@@ -211,7 +225,11 @@ class PqoPay private constructor(
         private fun open(context: Context, config: PqoPayConfig): PqoPay {
             val store = SecureStore(context, "wallet")
             val state = store.read()?.let(WalletState::decode)
-                ?: WalletState(seed = MlDsa.generate().seedBytes(), issuerKey = config.issuerPublicKey)
+                ?: WalletState(
+                    seed = MlDsa.generate().seedBytes(),
+                    kemSeed = KemKey.generate().seedBytes(),
+                    issuerKey = config.issuerPublicKey,
+                )
                     .also { store.write(it.encode()) }
             return PqoPay(config, store, state)
         }

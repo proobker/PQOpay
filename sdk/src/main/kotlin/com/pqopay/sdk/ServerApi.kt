@@ -1,7 +1,11 @@
 package com.pqopay.sdk
 
+import com.pqopay.core.AccountKeys
 import com.pqopay.core.BondChain
 import com.pqopay.core.RequestAuth
+import com.pqopay.core.Sealed
+import com.pqopay.core.crypto.KemKey
+import com.pqopay.core.crypto.SealedBox
 import com.pqopay.core.crypto.SigningKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,31 +17,46 @@ import java.util.Base64
 
 class ServerException(val status: Int, message: String) : IOException(message)
 
-/** Thin HTTP client for the PQOpay server. No dependencies beyond the platform. */
+/**
+ * Thin HTTP client for the PQOpay server. Request bodies are sealed to the server's
+ * transport key and replies come back sealed to this wallet's [KemKey].
+ */
 internal class ServerApi(private val baseUrl: String) {
 
-    class Issuer(val publicKey: ByteArray, val currency: String)
+    class Issuer(val publicKey: ByteArray, val transportKey: ByteArray, val transportKeySignature: ByteArray, val currency: String)
 
     class SyncResult(val accepted: Int, val rejected: List<String>, val doubleSpends: List<String>)
 
     suspend fun issuer(): Issuer {
         val json = JSONObject(call("GET", "/v1/issuer").decodeToString())
-        return Issuer(b64d.decode(json.getString("publicKey")), json.getString("currency"))
+        return Issuer(
+            publicKey = b64d.decode(json.getString("publicKey")),
+            transportKey = b64d.decode(json.getString("transportKey")),
+            transportKeySignature = b64d.decode(json.getString("transportKeySignature")),
+            currency = json.getString("currency"),
+        )
     }
 
-    suspend fun register(key: SigningKey) {
-        val body = JSONObject().put("publicKey", b64.encodeToString(key.publicKey)).toString()
+    suspend fun register(key: SigningKey, kem: KemKey) {
+        val kemPublic = kem.publicKey
+        val body = JSONObject()
+            .put("publicKey", b64.encodeToString(key.publicKey))
+            .put("kemPublicKey", b64.encodeToString(kemPublic))
+            .put("proof", b64.encodeToString(AccountKeys.proof(key, kemPublic)))
+            .toString()
         call("POST", "/v1/accounts", body.toByteArray(), contentType = JSON)
     }
 
-    suspend fun load(key: SigningKey, amount: Long, paymentToken: String): List<BondChain> {
-        val body = JSONObject().put("amount", amount).put("paymentToken", paymentToken).toString().toByteArray()
-        val headers = RequestAuth.headers(key, "POST", "/v1/load", body, nowSeconds())
-        return bonds(call("POST", "/v1/load", body, JSON, headers))
+    suspend fun load(key: SigningKey, kem: KemKey, serverKey: ByteArray, amount: Long, paymentToken: String): List<BondChain> {
+        val plain = JSONObject().put("amount", amount).put("paymentToken", paymentToken).toString().toByteArray()
+        val sealed = SealedBox.seal(serverKey, plain, Sealed.LOAD_REQUEST)
+        val headers = RequestAuth.headers(key, "POST", "/v1/load", sealed, nowSeconds())
+        return bonds(opened(kem, call("POST", "/v1/load", sealed, Sealed.CONTENT_TYPE, headers)))
     }
 
-    suspend fun sync(batch: ByteArray): SyncResult {
-        val json = JSONObject(call("POST", "/v1/sync", batch, OCTETS).decodeToString())
+    /** [sealedBatch] is a SyncBatch already sealed with [Sealed.SYNC_REQUEST]. */
+    suspend fun sync(kem: KemKey, sealedBatch: ByteArray): SyncResult {
+        val json = opened(kem, call("POST", "/v1/sync", sealedBatch, Sealed.CONTENT_TYPE))
         return SyncResult(
             accepted = json.getInt("accepted"),
             rejected = json.getJSONArray("rejected").strings(),
@@ -45,11 +64,14 @@ internal class ServerApi(private val baseUrl: String) {
         )
     }
 
-    suspend fun refresh(batch: ByteArray): List<BondChain> = bonds(call("POST", "/v1/refresh", batch, OCTETS))
+    /** [sealedBatch] is a SyncBatch already sealed with [Sealed.REFRESH_REQUEST]. */
+    suspend fun refresh(kem: KemKey, sealedBatch: ByteArray): List<BondChain> =
+        bonds(opened(kem, call("POST", "/v1/refresh", sealedBatch, Sealed.CONTENT_TYPE)))
 
-    private fun bonds(response: ByteArray): List<BondChain> =
-        JSONObject(response.decodeToString()).getJSONArray("bonds").strings()
-            .map { BondChain.decode(b64d.decode(it)) }
+    private fun opened(kem: KemKey, response: ByteArray) = JSONObject(kem.open(response, Sealed.RESPONSE).decodeToString())
+
+    private fun bonds(json: JSONObject): List<BondChain> =
+        json.getJSONArray("bonds").strings().map { BondChain.decode(b64d.decode(it)) }
 
     private suspend fun call(
         method: String,
@@ -85,7 +107,6 @@ internal class ServerApi(private val baseUrl: String) {
 
     private companion object {
         const val JSON = "application/json"
-        const val OCTETS = "application/octet-stream"
         val b64: Base64.Encoder = Base64.getEncoder()
         val b64d: Base64.Decoder = Base64.getDecoder()
     }
