@@ -13,7 +13,7 @@ private val log = LoggerFactory.getLogger("pqopay")
 fun main() {
     val port = System.getenv("PORT")?.toInt() ?: 8080
     val dataDir = File(System.getenv("PQO_DATA_DIR") ?: "data").apply { mkdirs() }
-    val currency = System.getenv("PQO_CURRENCY") ?: "USD"
+    val currency = System.getenv("PQO_CURRENCY") ?: "NPR"
     val devPayments = System.getenv("PQO_DEV_PAYMENTS") == "1"
 
     val issuer = loadIssuerKey(File(dataDir, "issuer.seed"))

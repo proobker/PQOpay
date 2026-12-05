@@ -149,7 +149,8 @@ fun Application.pqoPayApi(ledger: Ledger, transport: KemKey, gateway: PaymentGat
     }
 }
 
-private const val MAX_LOAD = 1_000_000L
+/** Rs 1,00,000 per load. */
+private const val MAX_LOAD = 10_000_000L
 
 private fun now() = System.currentTimeMillis() / 1000
 

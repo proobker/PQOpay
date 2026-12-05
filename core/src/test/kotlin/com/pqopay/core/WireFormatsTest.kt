@@ -78,7 +78,8 @@ class WireFormatsTest {
 
     @Test
     fun `denominations split and pick exact change`() {
-        assertEquals(listOf(5_000L, 2_000L, 200L, 50L, 20L, 5L), Denominations.split(7_275))
+        assertEquals(listOf(5_000L, 2_000L, 200L, 50L, 25L), Denominations.split(7_275))
+        assertEquals(listOf(100_000L, 100_000L, 50_000L, 10_000L, 5_000L), Denominations.split(265_000))
         val wallet = listOf(5_000L, 2_000L, 2_000L, 500L, 200L, 100L).map {
             BondChain(Bond.mint(issuer, alice.id, it, "USD", now))
         }

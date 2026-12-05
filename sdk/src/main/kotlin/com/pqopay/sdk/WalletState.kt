@@ -19,7 +19,7 @@ internal class WalletState(
     val kemSeed: ByteArray,
     var issuerKey: ByteArray? = null,
     var transportKey: ByteArray? = null,
-    var currency: String = "USD",
+    var currency: String = "NPR",
     var registered: Boolean = false,
     val held: MutableMap<Bytes, BondChain> = LinkedHashMap(),
     val unsynced: MutableMap<Bytes, BondChain> = LinkedHashMap(),
