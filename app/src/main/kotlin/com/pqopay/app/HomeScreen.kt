@@ -37,7 +37,7 @@ import com.pqopay.app.ui.formatMoney
 import com.pqopay.app.ui.shortId
 
 @Composable
-fun HomeScreen(vm: WalletViewModel, onReceive: () -> Unit, onPay: () -> Unit, onAddMoney: () -> Unit) {
+fun HomeScreen(vm: WalletViewModel, onReceive: () -> Unit, onPay: () -> Unit, onAddMoney: () -> Unit, onLock: () -> Unit) {
     val ui by vm.ui.collectAsState()
 
     Column(Modifier.fillMaxSize()) {
@@ -51,6 +51,8 @@ fun HomeScreen(vm: WalletViewModel, onReceive: () -> Unit, onPay: () -> Unit, on
                 Text("pqopay", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
                 Text(shortId(vm.accountId), style = MaterialTheme.typography.labelSmall, color = Ink.inkSoft)
+                Spacer(Modifier.width(16.dp))
+                TextLink("Lock", onLock, color = Ink.inkSoft)
             }
 
             Spacer(Modifier.height(48.dp))

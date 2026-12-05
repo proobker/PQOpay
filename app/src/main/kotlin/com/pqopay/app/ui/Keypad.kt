@@ -52,8 +52,8 @@ value class Entry(val text: String = "") {
 }
 
 @Composable
-fun Keypad(onKey: (Char) -> Unit, modifier: Modifier = Modifier) {
-    val rows = listOf("123", "456", "789", ".0<")
+fun Keypad(onKey: (Char) -> Unit, modifier: Modifier = Modifier, decimal: Boolean = true) {
+    val rows = listOf("123", "456", "789", if (decimal) ".0<" else " 0<")
     Column(modifier.fillMaxWidth()) {
         for (row in rows) {
             Row(Modifier.fillMaxWidth()) {
@@ -63,10 +63,14 @@ fun Keypad(onKey: (Char) -> Unit, modifier: Modifier = Modifier) {
                             .weight(1f)
                             .height(64.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { onKey(k) },
+                            .clickable(enabled = k != ' ') { onKey(k) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (k == '<') Backspace() else Text(k.toString(), fontSize = 26.sp, fontWeight = FontWeight.Normal, color = Ink.ink)
+                        when (k) {
+                            '<' -> Backspace()
+                            ' ' -> Unit
+                            else -> Text(k.toString(), fontSize = 26.sp, fontWeight = FontWeight.Normal, color = Ink.ink)
+                        }
                     }
                 }
             }
