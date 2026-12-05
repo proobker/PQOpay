@@ -9,6 +9,7 @@ import com.pqopay.core.PaymentRequest
 import com.pqopay.sdk.OutgoingPayment
 import com.pqopay.sdk.PqoPay
 import com.pqopay.sdk.PqoPayConfig
+import com.pqopay.sdk.RelayHub
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,7 @@ data class WalletUi(
 
 class WalletViewModel(app: Application) : AndroidViewModel(app) {
     private val wallet = PqoPay.get(app, PqoPayConfig(BuildConfig.SERVER_URL))
+    private val hub = RelayHub(app)
 
     private val _ui = MutableStateFlow(WalletUi())
     val ui: StateFlow<WalletUi> = _ui
@@ -70,6 +72,17 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
             r.accepted == 0 -> "Already up to date"
             else -> "Synced ${r.accepted} bond(s)"
         }
+    }
+
+    /**
+     * No internet: hand the pending report to a PQRelay hub on this Wi-Fi. The hub forwards
+     * it to the server; the bonds stay queued here until the next online sync confirms.
+     */
+    fun relay() = action("Sending to the relay hub") {
+        val packet = wallet.relayPacket() ?: return@action "Nothing waiting to sync"
+        val q = hub.send(packet)
+        val waiting = q.waitingOnHub?.let { " · $it on the hub" } ?: ""
+        "Handed to the relay hub (${q.bytes / 1024} KB)$waiting. It reaches the server once the hub forwards it"
     }
 
     fun refresh() = action("Swapping bonds") {

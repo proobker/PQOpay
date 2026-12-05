@@ -68,6 +68,7 @@ fun HomeScreen(vm: WalletViewModel, onReceive: () -> Unit, onPay: () -> Unit, on
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 TextLink("Add money", onAddMoney)
                 TextLink("Sync", vm::sync)
+                if (ui.pendingSync > 0) TextLink("Via relay", vm::relay)
                 if (ui.groups.isNotEmpty()) TextLink("Swap for new", vm::refresh)
             }
 

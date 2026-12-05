@@ -21,11 +21,7 @@ android {
     }
 
     buildTypes {
-        debug {
-            manifestPlaceholders["cleartext"] = "true"
-        }
         release {
-            manifestPlaceholders["cleartext"] = "false"
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
