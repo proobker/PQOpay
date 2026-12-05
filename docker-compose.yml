@@ -1,6 +1,5 @@
 # Local and single-host deployment: PostgreSQL plus the PQOpay server.
 #
-#   ./gradlew :server:installDist
 #   docker compose up --build
 #
 # Settings come from .env (see .env.example).
@@ -24,7 +23,7 @@ services:
       retries: 20
 
   server:
-    build: ./server
+    build: .
     restart: unless-stopped
     depends_on:
       db:

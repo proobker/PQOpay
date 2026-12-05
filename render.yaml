@@ -1,0 +1,32 @@
+# Render Blueprint: a free PostgreSQL and the PQOpay server built from the Dockerfile.
+# The key seeds are secrets; Render asks for them when the Blueprint is first applied.
+
+databases:
+  - name: pqopay-db
+    plan: free
+    databaseName: pqopay
+    user: pqopay
+    region: singapore
+
+services:
+  - type: web
+    name: pqopay
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /v1/issuer
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pqopay-db
+          property: connectionString
+      - key: PQO_CURRENCY
+        value: NPR
+      # Fake payments only, until a real gateway is wired in.
+      - key: PQO_DEV_PAYMENTS
+        value: "1"
+      - key: PQO_ISSUER_SEED
+        sync: false
+      - key: PQO_TRANSPORT_SEED
+        sync: false

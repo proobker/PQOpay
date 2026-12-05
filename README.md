@@ -109,7 +109,8 @@ startup (Flyway, `server/src/main/resources/db/migration`).
 |---|---|
 | `DATABASE_URL` | `jdbc:postgresql://host:5432/pqopay`. Without it the ledger is in memory |
 | `DATABASE_USER`, `DATABASE_PASSWORD` | Database login |
-| `PQO_DATA_DIR` | Where the issuer and encryption key seeds live (default `data`) |
+| `PQO_ISSUER_SEED`, `PQO_TRANSPORT_SEED` | Key seeds as hex. Needed on hosts without a persistent disk, or every restart makes a new issuer key and voids every bond |
+| `PQO_DATA_DIR` | Where the key seeds are kept when not given as variables (default `data`) |
 | `PQO_CURRENCY` | Default `NPR` |
 | `PQO_DEV_PAYMENTS` | `1` accepts fake payment tokens. Never set it on a real deployment |
 | `PORT` | Default `8080` |
@@ -118,9 +119,10 @@ With Docker:
 
 ```sh
 cp .env.example .env              # set DB_PASSWORD
-./gradlew :server:installDist
 docker compose up --build         # PostgreSQL 17 + server on :8080
 ```
+
+On Render, `render.yaml` sets up the database and the service as a Blueprint.
 
 Put it behind HTTPS (a reverse proxy such as Caddy or nginx) and build the app with
 `-PserverUrl=https://your-host`. Release builds refuse plain HTTP.
