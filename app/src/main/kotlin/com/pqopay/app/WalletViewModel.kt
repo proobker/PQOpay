@@ -1,6 +1,9 @@
 package com.pqopay.app
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import java.io.IOException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.pqopay.app.ui.formatMoney
@@ -10,6 +13,7 @@ import com.pqopay.sdk.OutgoingPayment
 import com.pqopay.sdk.PqoPay
 import com.pqopay.sdk.PqoPayConfig
 import com.pqopay.sdk.RelayHub
+import com.pqopay.sdk.ServerException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +40,12 @@ data class WalletUi(
 
 class WalletViewModel(app: Application) : AndroidViewModel(app) {
     private val wallet = PqoPay.get(app, PqoPayConfig(BuildConfig.SERVER_URL))
-    private val hub = RelayHub(app)
+    private val hub = RelayHub(
+        app,
+        join = BuildConfig.RELAY_HUB_PASSWORD.takeIf { it.isNotEmpty() }?.let { RelayHub.Join(RelayHub.HUB_SSID_PREFIX, it) },
+    )
+    private val connectivity = app.getSystemService(ConnectivityManager::class.java)
+    private var triedRelayThisSession = false
 
     private val _ui = MutableStateFlow(WalletUi())
     val ui: StateFlow<WalletUi> = _ui
@@ -47,6 +56,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         setUp()
+        relayIfOffline()
     }
 
     fun setUp() {
@@ -65,8 +75,14 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
         "Added ${money(amount)}"
     }
 
+    /** Syncs with the server, or with no internet hands the report to a relay hub instead. */
     fun sync() = action("Syncing") {
-        val r = wallet.sync()
+        val r = try {
+            wallet.sync()
+        } catch (e: IOException) {
+            if (e is ServerException || wallet.pendingSyncCount() == 0) throw e
+            return@action "No internet. " + sendToHub()
+        }
         when {
             r.doubleSpends.isNotEmpty() -> "Synced. ${r.doubleSpends.size} bond(s) were spent twice by the sender"
             r.accepted == 0 -> "Already up to date"
@@ -78,11 +94,33 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
      * No internet: hand the pending report to a PQRelay hub on this Wi-Fi. The hub forwards
      * it to the server; the bonds stay queued here until the next online sync confirms.
      */
-    fun relay() = action("Sending to the relay hub") {
-        val packet = wallet.relayPacket() ?: return@action "Nothing waiting to sync"
+    fun relay() = action("Sending to the relay hub") { sendToHub() }
+
+    private suspend fun sendToHub(): String {
+        _ui.update { it.copy(busy = "Looking for a relay hub") }
+        val packet = wallet.relayPacket() ?: return "Nothing waiting to sync"
         val q = hub.send(packet)
         val waiting = q.waitingOnHub?.let { " · $it on the hub" } ?: ""
-        "Handed to the relay hub (${q.bytes / 1024} KB)$waiting. It reaches the server once the hub forwards it"
+        return "Handed to the relay hub (${q.bytes / 1024} KB)$waiting. It reaches the server once the hub forwards it"
+    }
+
+    /**
+     * Opening the app offline with payments waiting: try a nearby hub once per session.
+     * Android asks before joining, so this never connects without a tap.
+     */
+    private fun relayIfOffline() {
+        if (triedRelayThisSession || hasInternet()) return
+        viewModelScope.launch {
+            if (wallet.pendingSyncCount() == 0) return@launch
+            triedRelayThisSession = true
+            work("Sending to the relay hub") { sendToHub() }
+            refreshUi()
+        }
+    }
+
+    private fun hasInternet(): Boolean {
+        val caps = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
     fun refresh() = action("Swapping bonds") {

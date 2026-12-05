@@ -5,6 +5,9 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.wifi.WifiNetworkSpecifier
+import android.os.Build
+import android.os.PatternMatcher
 import com.pqopay.core.Sealed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -15,6 +18,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Hands [PqoPay.relayPacket] to a PQRelay field hub: an ESP32 with its own Wi-Fi and no
@@ -22,14 +26,24 @@ import kotlin.coroutines.resume
  * own. See hardware/docs/APP_INTEGRATION.md.
  *
  * The hub's network has no internet, so Android would route traffic over mobile data
- * instead. Requests are sent through the Wi-Fi network itself. The packet is already
+ * instead. Requests are sent through the Wi-Fi network itself: the one the phone is on if
+ * that's a hub, otherwise (Android 10+, with [join] set) Android is asked to connect to a
+ * nearby hub just for this app. The system shows a one-tap prompt for that, the phone's
+ * own Wi-Fi and data are left alone, and the hub is dropped again once the packet is sent. The packet is already
  * sealed with ML-KEM, so the hub's plain HTTP exposes nothing; the app still has to allow
  * cleartext to [address] in its network security config.
  *
  * Accepted means queued on the hub, not yet on the server. The phone keeps its bonds
  * queued and finds out at its next online [PqoPay.sync]; the server ignores repeats.
  */
-class RelayHub(context: Context, private val address: String = DEFAULT_ADDRESS) {
+class RelayHub(
+    context: Context,
+    /** Hubs to join on their own, if the phone isn't already on one: SSID prefix and WPA2 key. */
+    private val join: Join? = null,
+    private val address: String = DEFAULT_ADDRESS,
+) {
+    class Join(val ssidPrefix: String, val passphrase: String)
+
     private val connectivity = context.applicationContext.getSystemService(ConnectivityManager::class.java)
 
     class Queued(val bytes: Int, val waitingOnHub: Int?)
@@ -58,19 +72,47 @@ class RelayHub(context: Context, private val address: String = DEFAULT_ADDRESS) 
         return json.optInt("queued")
     }
 
-    /** Finds the Wi-Fi network (internet or not) and runs [block] against it. */
+    /**
+     * Runs [block] on a hub's Wi-Fi: the current one if it is a hub, otherwise one Android
+     * connects to for us.
+     */
     private suspend fun <T> onHubWifi(block: (Network) -> T): T {
-        val request = NetworkRequest.Builder()
+        val current = runCatching { onWifi(wifiRequest(null), CURRENT_WIFI_WAIT_MS, block) }
+        current.getOrNull()?.let { return it }
+        val failure = current.exceptionOrNull()!!
+        if (failure !is NotAHubException || join == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw failure
+
+        val spec = WifiNetworkSpecifier.Builder()
+            .setSsidPattern(PatternMatcher(join.ssidPrefix, PatternMatcher.PATTERN_PREFIX))
+            .setWpa2Passphrase(join.passphrase)
+            .build()
+        return try {
+            onWifi(wifiRequest(spec), JOIN_WAIT_MS, block)
+        } catch (e: NotAHubException) {
+            throw NotAHubException("no relay hub found nearby (or the connect prompt was declined)")
+        }
+    }
+
+    private fun wifiRequest(spec: android.net.NetworkSpecifier?): NetworkRequest =
+        NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .apply { if (spec != null) setNetworkSpecifier(spec) }
             .build()
+
+    /** Waits for a Wi-Fi network matching [request] and runs [block] on it. */
+    private suspend fun <T> onWifi(request: NetworkRequest, waitMs: Long, block: (Network) -> T): T {
         var callback: ConnectivityManager.NetworkCallback? = null
         try {
-            val network = withTimeout(8_000) {
+            val network = withTimeout(waitMs) {
                 suspendCancellableCoroutine { cont ->
                     val cb = object : ConnectivityManager.NetworkCallback() {
                         override fun onAvailable(network: Network) {
                             if (cont.isActive) cont.resume(network)
+                        }
+
+                        override fun onUnavailable() {
+                            if (cont.isActive) cont.resumeWithException(NotAHubException("no relay hub Wi-Fi"))
                         }
                     }
                     callback = cb
@@ -87,7 +129,7 @@ class RelayHub(context: Context, private val address: String = DEFAULT_ADDRESS) 
                 }
             }
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-            throw NotAHubException("not connected to Wi-Fi; join the relay hub's network")
+            throw NotAHubException("not on a relay hub's Wi-Fi")
         } finally {
             callback?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
         }
@@ -118,5 +160,11 @@ class RelayHub(context: Context, private val address: String = DEFAULT_ADDRESS) 
         /** The field hub's own access point. */
         const val DEFAULT_ADDRESS = "http://192.168.4.1"
         const val MAX_PACKET = 256 * 1024
+        /** Field hubs are named PQRelay-Hub1, PQRelay-Hub2, ... */
+        const val HUB_SSID_PREFIX = "PQRelay-"
+
+        private const val CURRENT_WIFI_WAIT_MS = 3_000L
+        /** Scanning, the user's tap on the prompt and the WPA2 handshake. */
+        private const val JOIN_WAIT_MS = 60_000L
     }
 }

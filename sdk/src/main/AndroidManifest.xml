@@ -5,4 +5,6 @@
     <!-- RelayHub: find the hub's Wi-Fi (no internet) and send through it -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <!-- RelayHub.Join: ask Android to connect to a nearby hub (WifiNetworkSpecifier) -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
 </manifest>
