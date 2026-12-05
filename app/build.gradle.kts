@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.quantapay.app"
+    namespace = "com.pqopay.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.quantapay.app"
+        applicationId = "com.pqopay.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

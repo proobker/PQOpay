@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.quantapay.sdk"
+    namespace = "com.pqopay.sdk"
     compileSdk = 36
 
     defaultConfig {

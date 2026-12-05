@@ -9,7 +9,7 @@ kotlin {
 }
 
 application {
-    mainClass.set("com.quantapay.server.MainKt")
+    mainClass.set("com.pqopay.server.MainKt")
 }
 
 dependencies {

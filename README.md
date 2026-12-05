@@ -1,4 +1,6 @@
-# QuantaPay
+# PQOpay
+
+Post-quantum offline pay.
 
 Offline payments for Android, usable as an app or embedded as an SDK.
 
@@ -36,7 +38,7 @@ describes what it has to implement.
 The receiver can verify offline that a bond is real, unexpired and was signed over to
 them by its owner. What it can't know offline is whether the payer also signed the same
 bond over to someone else. Nothing purely offline can, short of trusted hardware.
-QuantaPay handles this the way cheques do:
+PQOpay handles this the way cheques do:
 
 - Every account is tied to real money that was loaded, so a cheat can be traced.
 - When the server sees two different handovers of the same bond, the first one to
@@ -58,7 +60,7 @@ Requires JDK 17 and the Android SDK.
 
 ```sh
 ./gradlew test                                  # core + server tests
-QP_DEV_PAYMENTS=1 ./gradlew :server:run         # server on :8080, fake card payments
+PQO_DEV_PAYMENTS=1 ./gradlew :server:run         # server on :8080, fake card payments
 ./gradlew :app:installDebug                     # emulator talks to 10.0.2.2:8080
 ./gradlew :app:installDebug -PserverUrl=http://192.168.1.20:8080   # real device
 ```
@@ -69,7 +71,7 @@ is gitignored. Anyone holding it can mint money.
 ## Using the SDK
 
 ```kotlin
-val wallet = QuantaPay.get(context, QuantaPayConfig(
+val wallet = PqoPay.get(context, PqoPayConfig(
     serverUrl = "https://pay.example.com",
     issuerPublicKey = ISSUER_KEY,   // pin this in release builds
 ))
