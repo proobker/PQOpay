@@ -10,6 +10,21 @@ android {
     namespace = "com.pqopay.app"
     compileSdk = 36
 
+    val localProps = Properties().apply {
+        rootProject.file("local.properties").takeIf { it.exists() }?.reader()?.use { load(it) }
+    }
+
+    // Play upload key, kept out of git: set uploadStoreFile/uploadStorePassword/uploadKeyAlias in local.properties.
+    val uploadStore = localProps.getProperty("uploadStoreFile")
+    signingConfigs {
+        if (uploadStore != null) create("upload") {
+            storeFile = file(uploadStore)
+            storePassword = localProps.getProperty("uploadStorePassword")
+            keyAlias = localProps.getProperty("uploadKeyAlias")
+            keyPassword = localProps.getProperty("uploadStorePassword")
+        }
+    }
+
     defaultConfig {
         applicationId = "com.pqopay.app"
         minSdk = 26
@@ -20,9 +35,6 @@ android {
         val serverUrl = (project.findProperty("serverUrl") as String?) ?: "http://10.0.2.2:8080"
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")
 
-        val localProps = Properties().apply {
-            rootProject.file("local.properties").takeIf { it.exists() }?.reader()?.use { load(it) }
-        }
         // Field hub WPA2 key, kept out of git: set relayHubPassword in local.properties.
         val hubPassword = localProps.getProperty("relayHubPassword") ?: (project.findProperty("relayHubPassword") as String?) ?: ""
         buildConfigField("String", "RELAY_HUB_PASSWORD", "\"$hubPassword\"")
@@ -31,6 +43,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            signingConfig = signingConfigs.findByName("upload")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
