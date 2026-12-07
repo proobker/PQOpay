@@ -44,6 +44,9 @@ android {
         release {
             isMinifyEnabled = true
             signingConfig = signingConfigs.findByName("upload")
+            if (project.findProperty("serverUrl") == null) {
+                buildConfigField("String", "SERVER_URL", "\"https://pqopay.rabidahal.com.np\"")
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
