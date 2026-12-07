@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -95,6 +96,14 @@ fun Slab(
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge, color = fg)
     }
+}
+
+const val PRIVACY_POLICY_URL = "https://rabidahal.com.np/PQOpay/privacy-policy.html"
+
+@Composable
+fun PrivacyLink(modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
+    TextLink("Privacy policy", { uri.openUri(PRIVACY_POLICY_URL) }, modifier, color = Ink.inkSoft)
 }
 
 @Composable
