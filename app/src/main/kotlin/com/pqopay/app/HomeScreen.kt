@@ -67,9 +67,6 @@ fun HomeScreen(vm: WalletViewModel, onReceive: () -> Unit, onPay: () -> Unit, on
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 TextLink("Add money", onAddMoney)
-                TextLink("Sync", vm::sync)
-                if (ui.pendingSync > 0) TextLink("Via relay", vm::relay)
-                if (ui.groups.isNotEmpty()) TextLink("Swap for new", vm::refresh)
             }
 
             if (ui.setupFailed) {
@@ -83,7 +80,7 @@ fun HomeScreen(vm: WalletViewModel, onReceive: () -> Unit, onPay: () -> Unit, on
                     if (ui.expiringSoon > 0) add("${ui.expiringSoon} expire within 5 days")
                     if (ui.worn > 0) add("${ui.worn} can't be passed on again")
                 }.joinToString(" and ")
-                Note("Some bonds need swapping: $why. Swap them next time you're online.", warn = true)
+                Note("Heads up: $why. Add fresh money to replace them.", warn = true)
             }
 
             Spacer(Modifier.height(36.dp))
@@ -111,7 +108,7 @@ private fun StatusLine(ui: WalletUi) {
         ui.message != null -> ui.message
         !ui.ready -> "Not set up yet"
         ui.pendingSync > 0 -> "${ui.pendingSync} change${if (ui.pendingSync == 1) "" else "s"} waiting to sync"
-        else -> "All synced"
+        else -> "Offline demo · no server"
     }
     val dot = when {
         ui.busy != null -> Ink.inkSoft
@@ -154,7 +151,7 @@ private fun BondLedger(ui: WalletUi) {
         Rule()
     }
     Text(
-        "Bonds expire 30 days after they're issued. Swap them while online to reset the clock.",
+        "Bonds expire 30 days after they're added.",
         style = MaterialTheme.typography.bodyMedium,
         color = Ink.inkSoft,
         modifier = Modifier.padding(top = 12.dp),

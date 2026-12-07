@@ -1,6 +1,7 @@
 package com.pqopay.sdk
 
 import android.content.Context
+import com.pqopay.core.Bond
 import com.pqopay.core.BondChain
 import com.pqopay.core.Bytes
 import com.pqopay.core.Chunks
@@ -26,6 +27,8 @@ class PqoPayConfig(
     // Pin this in release builds; otherwise the first server the wallet reaches is trusted.
     val issuerPublicKey: ByteArray? = null,
     val qrFrameBytes: Int = QrFrames.DEFAULT_FRAME_BYTES,
+    // Offline demo: the phone mints with this shared issuer seed instead of asking a server. Demo money only.
+    val offlineIssuerSeed: ByteArray? = null,
 )
 
 class PaymentException(message: String) : Exception(message)
@@ -46,12 +49,13 @@ class PqoPay private constructor(
     private val key = SigningKey(state.seed)
     private val kem = KemKey(state.kemSeed)
     private val random = SecureRandom()
+    private val offlineIssuer = config.offlineIssuerSeed?.let(::SigningKey)
 
     val accountId: Bytes get() = key.id
 
     val currency: String get() = state.currency
 
-    val isSetUp: Boolean get() = state.registered && state.issuerKey != null && state.transportKey != null
+    val isSetUp: Boolean get() = state.registered && state.issuerKey != null && (offlineIssuer != null || state.transportKey != null)
 
     suspend fun balance(): Long = lock.withLock { state.held.values.sumOf { it.amount } }
 
@@ -60,6 +64,11 @@ class PqoPay private constructor(
     suspend fun pendingSyncCount(): Int = lock.withLock { state.unsynced.size }
 
     suspend fun setUp() = lock.withLock {
+        if (offlineIssuer != null) {
+            state.issuerKey = offlineIssuer.publicKey
+            state.registered = true
+            return@withLock save()
+        }
         if (state.issuerKey == null || state.transportKey == null) {
             val issuer = api.issuer()
             val trusted = config.issuerPublicKey ?: state.issuerKey ?: issuer.publicKey
@@ -80,7 +89,11 @@ class PqoPay private constructor(
 
     suspend fun load(amount: Long, paymentToken: String): Long = lock.withLock {
         val issuer = issuerKey()
-        val minted = online { api.load(key, kem, transportKey(), amount, paymentToken) }
+        val minted = if (offlineIssuer != null) {
+            Denominations.split(amount).map { BondChain(Bond.mint(offlineIssuer, accountId, it, state.currency, nowSeconds())) }
+        } else {
+            online { api.load(key, kem, transportKey(), amount, paymentToken) }
+        }
         minted.forEach { it.verify(issuer, nowSeconds()) }
         minted.forEach { addHeld(it) }
         save()
@@ -104,7 +117,7 @@ class PqoPay private constructor(
         val sent = picked.map { it.transferTo(key, request.recipient, now) }
         for (chain in sent) {
             state.held.remove(chain.id)
-            state.unsynced[chain.id] = chain
+            if (offlineIssuer == null) state.unsynced[chain.id] = chain
             state.seenHops[chain.id] = chain.hops.size
         }
         state.lastPayment = Payment(sent).encode()
@@ -126,7 +139,7 @@ class PqoPay private constructor(
             val seen = state.seenHops[c.id]
             if (seen != null && c.hops.size <= seen) throw PaymentException("bond ${c.id} was already received")
         }
-        payment.chains.forEach { addHeld(it, queueSync = true) }
+        payment.chains.forEach { addHeld(it, queueSync = offlineIssuer == null) }
         save()
         payment.amount
     }

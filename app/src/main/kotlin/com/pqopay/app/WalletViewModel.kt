@@ -10,6 +10,7 @@ import com.pqopay.app.ui.formatMoney
 import com.pqopay.core.BondChain
 import com.pqopay.core.PaymentRequest
 import com.pqopay.core.SyncReceipt
+import com.pqopay.core.crypto.Sha3
 import com.pqopay.sdk.OutgoingPayment
 import com.pqopay.sdk.PqoPay
 import com.pqopay.sdk.PqoPayConfig
@@ -21,7 +22,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 data class BondGroup(val amount: Long, val count: Int, val daysLeft: Int)
 
@@ -39,7 +39,11 @@ data class WalletUi(
 )
 
 class WalletViewModel(app: Application) : AndroidViewModel(app) {
-    private val wallet = PqoPay.get(app, PqoPayConfig(BuildConfig.SERVER_URL))
+    // Every phone shares this demo issuer, so money loaded on one is accepted by another with no server.
+    private val wallet = PqoPay.get(
+        app,
+        PqoPayConfig(BuildConfig.SERVER_URL, offlineIssuerSeed = Sha3.hash("PQOpay offline demo issuer".toByteArray()).toByteArray()),
+    )
     private val hub = RelayHub(
         app,
         join = BuildConfig.RELAY_HUB_PASSWORD.takeIf { it.isNotEmpty() }?.let { RelayHub.Join(RelayHub.HUB_SSID_PREFIX, it) },
@@ -70,7 +74,7 @@ class WalletViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun load(amount: Long) = action("Adding money") {
-        wallet.load(amount, "dev_" + UUID.randomUUID())
+        wallet.load(amount, "offline")
         "Added ${money(amount)}"
     }
 

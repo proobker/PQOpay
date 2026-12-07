@@ -86,7 +86,7 @@ fun ReceiveScreen(vm: WalletViewModel, currency: String, onExit: () -> Unit) {
             headline = if (s.amount != null) "Received" else "Payment refused",
             amount = s.amount,
             currency = currency,
-            detail = s.error ?: "The bonds are in your wallet. They'll be reported next time you sync.",
+            detail = s.error ?: "The bonds are in your wallet.",
             onClose = onExit,
         )
     }
