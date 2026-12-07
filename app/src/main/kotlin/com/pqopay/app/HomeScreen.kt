@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.pqopay.app.ui.Amount
 import com.pqopay.app.ui.Eyebrow
 import com.pqopay.app.ui.Ink
+import com.pqopay.app.ui.PrivacyLink
 import com.pqopay.app.ui.Note
 import com.pqopay.app.ui.Rule
 import com.pqopay.app.ui.Slab
@@ -85,6 +86,8 @@ fun HomeScreen(vm: WalletViewModel, onReceive: () -> Unit, onPay: () -> Unit, on
 
             Spacer(Modifier.height(36.dp))
             BondLedger(ui)
+            Spacer(Modifier.height(16.dp))
+            PrivacyLink()
             Spacer(Modifier.height(24.dp))
         }
 

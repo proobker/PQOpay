@@ -40,6 +40,7 @@ import com.pqopay.app.ui.BackBar
 import com.pqopay.app.ui.Eyebrow
 import com.pqopay.app.ui.Ink
 import com.pqopay.app.ui.Keypad
+import com.pqopay.app.ui.PrivacyLink
 import com.pqopay.app.ui.Rule
 import com.pqopay.app.ui.Slab
 import com.pqopay.app.ui.Wordmark
@@ -81,6 +82,8 @@ fun SignUpScreen(auth: SampleAuth, onDone: () -> Unit) {
                     prefix = "+977",
                     error = if (phone.length == 10 && !SampleAuth.isValidPhone(phone)) "Use a 98 or 97 number" else null,
                 )
+                Spacer(Modifier.height(16.dp))
+                PrivacyLink()
             }
             Slab(
                 "Continue",
